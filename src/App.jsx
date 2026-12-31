@@ -5,6 +5,7 @@ import { Atmosphere, setRain, Tool } from './components/Atmosphere.jsx'
 import { Cover, Scene } from './components/Scenes.jsx'
 import Dialog from './components/Dialog.jsx'
 import Desk from './components/Desk.jsx'
+import Puzzle from './components/Puzzle.jsx'
 import { Gallery, Notebook, Saves } from './components/Notebook.jsx'
 import { advance, chapters, fresh } from './game.js'
 import { readSlot, writeSlot } from './storage.js'
@@ -84,7 +85,9 @@ export default function App() {
         </nav>
       </header>
       {['intro','result','outro'].includes(stage) && <Scene key={stage} game={game} next={() => setGame(advance)}/>}
-      {stage === 'desk' && <Desk key={run} game={game} update={update}>{() => null}</Desk>}
+      {stage === 'desk' && <Desk key={run} game={game} update={update}>
+        {choose => <Puzzle game={game} update={update} choose={choose}/>}
+      </Desk>}
     </>}
     {error && <div role="alert" className="warning">本机存档异常，请导出进度备份。</div>}
     {panel && <Dialog title={panels[panel]} close={() => open(null)}>

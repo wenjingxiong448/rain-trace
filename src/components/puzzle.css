@@ -1,0 +1,32 @@
+.puzzle { padding: 7px 5px 26px; }
+.puzzle h2 { font: bold 20px/1.55 var(--song); margin: 14px 0 22px; }
+.puzzle .eyebrow { font: 20px var(--brush); }
+.refs { display: flex; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 18px; }
+.reference, .reset, .read { display: flex; gap: 5px; align-items: center; font-size: 14px; color: #c2dacf; padding: 5px 0; }
+.reference svg { color: #edb18b; }
+.read { padding: 10px 6px; }
+.option { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; padding: 11px; margin: 6px 0; font-size: 15px; line-height: 1.6; background: #112522ab; border: 1px solid var(--rule); border-radius: 2px; }
+.option svg, .option b { width: 18px; color: #96b8ab; flex: none; text-align: center; }
+.pair .option { flex: 1; margin: 4px 0; }
+.option[aria-pressed=true] { border-color: #d69b70; color: #ffe2be; background: #9a573a40; }
+.option[aria-pressed=true] > * { color: #ffb588; }
+.time-value input { font: 38px/1.5 var(--mono); width: 100%; background: #091a19; border: 1px solid var(--rule); text-align: center; }
+.feedback, .hints { color: #ffc09c; line-height: 1.8; font-size: 15px; }
+.feedback:not(:empty) { margin-top: 12px; }
+.hints p { margin: 8px 0; }
+.verify { margin: 20px 0 12px; flex-wrap: wrap; }
+.verify .action { flex: 1; min-width: 120px; }
+.plot { width: min(100%, 305px); margin: auto; }
+.grid { display: grid; grid-template-columns: 30px repeat(5,1fr); gap: 2px; color: #abc7b9; }
+.grid > * { display: grid; place-items: center; height: 38px; font: 14px var(--mono); }
+.grid > div, .grid > button { background: #193739; border: 1px solid #729b8c4d; grid-auto-flow: column; }
+.grid > button[aria-pressed=true] { background: #90513f; box-shadow: inset 0 0 0 1px #ffc08b; }
+.plot b, .plot i { font: 15px var(--song); color: #94dfdc; }
+.plot i { color: #ffb88f; }
+.plot .legend { justify-content: center; font: 14px var(--mono); margin-top: 8px; }
+.arrows { justify-content: center; margin: 8px 0; }
+.arrows .tool { border: 1px solid var(--rule); }
+@media (hover:hover) {
+  .option:hover, .grid button:hover { background: #b2ddcc22; }
+  .read:hover, .reference:hover { color: #ffc99f; }
+}
