@@ -33,9 +33,9 @@ test('设置归一化：非法档位回退默认，数值越界裁剪', () => {
   assert.equal(clamped.motion, 'full', '未知动效档应回退标准')
   assert.deepEqual(
     normalizeSettings({ quality: 'low', motion: 'reduced' }),
-    { quality: 'low', sensitivity: 1, volume: 0.7, lightning: true, motion: 'reduced' },
+    { quality: 'low', sensitivity: 1, volume: 0.7, lightning: true, motion: 'reduced', assist: false },
   )
-  assert.deepEqual(normalizeSettings(null), { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full' })
+  assert.deepEqual(normalizeSettings(null), { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full', assist: false })
 })
 
 test('画质档位字段完整', () => {

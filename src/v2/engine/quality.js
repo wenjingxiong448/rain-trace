@@ -17,7 +17,7 @@ function clampNumber(value, [min, max], fallback) {
 }
 
 export function normalizeSettings(data) {
-  const fallback = { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full' }
+  const fallback = { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full', assist: false }
   if (!data || typeof data !== 'object') return fallback
   if (!QUALITY[data.quality]) return fallback
   return {
@@ -26,6 +26,7 @@ export function normalizeSettings(data) {
     volume: clampNumber(data.volume, VOLUME_RANGE, fallback.volume),
     lightning: data.lightning !== false,
     motion: data.motion === 'reduced' ? 'reduced' : 'full',
+    assist: data.assist === true,
   }
 }
 
