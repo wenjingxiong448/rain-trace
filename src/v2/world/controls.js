@@ -44,6 +44,7 @@ export class FirstPersonControls {
     camera.position.z = spawn.z
 
     this.onKeyDown = event => {
+      if (this.paused) return
       const key = KEYMAP[event.code]
       if (key) {
         this.keys[key] = 1
@@ -55,7 +56,7 @@ export class FirstPersonControls {
       if (key) this.keys[key] = 0
     }
     this.onMouseMove = event => {
-      if (this.locked) this.look(event.movementX, event.movementY)
+      if (this.locked && !this.paused) this.look(event.movementX, event.movementY)
     }
     this.onLockChange = () => {
       const was = this.locked
@@ -63,6 +64,7 @@ export class FirstPersonControls {
       if (was && !this.locked && !this.paused) this.onUnlock?.()
     }
     this.onTouchStart = event => {
+      if (this.paused) return
       for (const touch of event.changedTouches) {
         if (touch.clientX < window.innerWidth * 0.45 && this.joy.id === null) {
           this.joy.id = touch.identifier
@@ -77,6 +79,7 @@ export class FirstPersonControls {
       }
     }
     this.onTouchMove = event => {
+      if (this.paused) return
       for (const touch of event.changedTouches) {
         if (touch.identifier === this.joy.id) {
           const dx = (touch.clientX - this.joy.sx) / 56
@@ -116,6 +119,7 @@ export class FirstPersonControls {
   }
 
   look(dx, dy) {
+    if (this.paused) return
     const scale = 0.0022 * this.getSensitivity()
     this.yaw -= dx * scale
     this.pitch = Math.min(Math.max(this.pitch - dy * scale, -1.35), 1.35)
@@ -141,10 +145,13 @@ export class FirstPersonControls {
   setPaused(paused) {
     this.paused = paused
     if (paused) {
+      // 切模式 / 暂停 / 失焦时清空全部残留输入：按键、摇杆、触摸观察与指针
       this.keys.f = this.keys.b = this.keys.l = this.keys.r = 0
       this.joy.active = false
+      this.joy.id = null
       this.joy.x = 0
       this.joy.z = 0
+      this.lookId = null
     }
   }
 
