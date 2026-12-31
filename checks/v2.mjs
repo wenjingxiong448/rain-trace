@@ -18,6 +18,16 @@ try {
   await page.getByRole('button', { name: /进入旧气象站/ }).click()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
 
+  // 雨幕必须动起来
+  const rainMoved = await page.evaluate(async () => {
+    const rain = window.__v2World?.rainRef
+    if (!rain) return false
+    const before = rain.drops[0].y
+    await new Promise(done => setTimeout(done, 300))
+    return before !== rain.drops[0].y
+  })
+  assert.ok(rainMoved, '雨滴必须动起来')
+
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })
   console.log('v2 冒烟检查通过：渲染循环正常，无页面报错')
