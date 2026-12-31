@@ -1,7 +1,15 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
+import react from '@vitejs/plugin-react'
+import { fileURLToPath, URL } from 'node:url'
 
+// 离线包只包含 1.0 档案版：使用独立构建配置（不读 vite.config.js），
+// 即使主配置增加多入口，也不会把 2.0 的 Three.js 资源带进离线包。
 const { output } = await build({
+  configFile: false,
+  root: fileURLToPath(new URL('..', import.meta.url)),
+  base: './',
+  plugins: [react()],
   build: { write: false, assetsInlineLimit: 8_000_000, cssCodeSplit: false },
 })
 const assets = output.filter(a => a.type === 'asset')
