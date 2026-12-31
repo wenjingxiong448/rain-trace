@@ -8,12 +8,25 @@ export class RainSystem {
     this.scene = scene
     this.lightning = lightning || null
     this.onThunder = onThunder || null
+    this.lightningEnabled = true
+    this.flashLevel = 0
+    this.thunderDelay = -1
     this.group = new THREE.Group()
     scene.add(this.group)
     this.nextFlash = 5 + Math.random() * 8
     this.flashT = 0
     this.drops = []
     this.build(preset)
+  }
+
+  setLightningEnabled(enabled) {
+    this.lightningEnabled = enabled
+    if (!enabled) {
+      this.flashT = 0
+      this.thunderDelay = -1
+      if (this.lightning) this.lightning.intensity = 0
+      this.flashLevel = 0
+    }
   }
 
   build(preset) {
@@ -68,20 +81,27 @@ export class RainSystem {
     this.stepFlash(dt)
   }
 
-  // 闪电：双脉冲渐隐，随后远程回调播放雷声。
+  // 闪电：双脉冲渐隐；雷声按「距离」延迟 0.7～2.6 秒出现。
   stepFlash(dt) {
+    if (!this.lightningEnabled) return
     const light = this.lightning
     if (this.flashT > 0) {
       this.flashT -= dt
       const k = Math.max(this.flashT, 0) / 0.55
-      light.intensity = Math.abs(Math.sin(this.flashT * 26)) * k * 7
-    } else if (light) {
+      this.flashLevel = Math.abs(Math.sin(this.flashT * 26)) * k
+      light.intensity = this.flashLevel * 7
+      if (this.thunderDelay > 0) {
+        this.thunderDelay -= dt
+        if (this.thunderDelay <= 0) this.onThunder?.()
+      }
+    } else {
+      this.flashLevel = 0
       light.intensity = 0
       this.nextFlash -= dt
       if (this.nextFlash <= 0) {
         this.flashT = 0.55
+        this.thunderDelay = 0.7 + Math.random() * 1.9
         this.nextFlash = 7 + Math.random() * 9
-        this.onThunder?.()
       }
     }
   }

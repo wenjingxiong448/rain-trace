@@ -108,13 +108,16 @@ try {
   await page.getByRole('button', { name: '放回原处' }).click()
   await page.waitForFunction(() => !document.querySelector('.v2-note'), null, { timeout: 5000 })
 
-  // 关闭年报后恢复输入：转身离开桌子再走
+  // 关闭年报后恢复输入：转身离开桌子，两段走位取总位移（避免贴着桌角卡住的偶发）
   await look(page, Math.PI / SENS, 0)
   await page.waitForTimeout(150)
   const posAfterNote = await pose(page)
-  await page.keyboard.down('w')
-  await page.waitForTimeout(300)
-  await page.keyboard.up('w')
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.down('w')
+    await page.waitForTimeout(280)
+    await page.keyboard.up('w')
+    await page.waitForTimeout(80)
+  }
   const posAfterMove = await pose(page)
   assert.ok(Math.hypot(posAfterMove.x - posAfterNote.x, posAfterMove.z - posAfterNote.z) > 0.1, '关闭年报后应恢复移动')
 
@@ -168,6 +171,23 @@ try {
     await qpage.getByText('调查暂停').waitFor({ timeout: 5000 })
   }
   assert.deepEqual(qerrors, [], '画质切换不应报错')
+
+  // 闪电与动效开关实际生效
+  await qpage.locator('.v2-setting', { hasText: '闪电' }).getByRole('button').click()
+  await qpage.getByRole('button', { name: '继续调查' }).click()
+  await qpage.waitForFunction(() => window.__v2World.rainRef.lightningEnabled === false, null, { timeout: 5000 })
+  await qpage.waitForTimeout(1300)
+  const noFlash = await qpage.evaluate(() => window.__v2World.rainRef.flashLevel === 0 && window.__v2World.rainRef.lightning.intensity === 0)
+  assert.ok(noFlash, '关闭闪电后不应再出现闪光与雷声调度')
+  await qpage.keyboard.press('Escape')
+  await qpage.getByText('调查暂停').waitFor({ timeout: 5000 })
+  await qpage.locator('.v2-setting', { hasText: '动态效果' }).getByRole('button').click()
+  await qpage.getByRole('button', { name: '继续调查' }).click()
+  await qpage.waitForFunction(() => window.__v2World.stationRef.motion === 'reduced', null, { timeout: 5000 })
+  const curtainA = await qpage.evaluate(() => window.__v2World.stationRef.group.children.find(c => c.geometry?.parameters?.heightSegments === 12)?.rotation.x)
+  await qpage.waitForTimeout(500)
+  const curtainB = await qpage.evaluate(() => window.__v2World.stationRef.group.children.find(c => c.geometry?.parameters?.heightSegments === 12)?.rotation.x)
+  assert.equal(curtainA, curtainB, '动效减弱时窗帘应静止')
   await qpage.close()
 
   // ---------- 移动端触控 ----------

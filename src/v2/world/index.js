@@ -33,8 +33,8 @@ export function createWorld(engine, settings, handlers) {
   })
   audio.start()
   engine.updatables.push(
-    station.update.bind(station),
     rain.update.bind(rain),
+    dt => station.update(dt, { flash: rain.flashLevel || 0, motion: ref.current.motion }),
     controls.update.bind(controls),
     interact.update.bind(interact),
   )
@@ -93,6 +93,7 @@ export function createWorld(engine, settings, handlers) {
 
   // 与 station 共享同一状态对象，避免快照过期。
   const state = station.state
+  rain.setLightningEnabled(settings.lightning !== false)
   const world = {
     state,
     setPaused(paused) {
@@ -106,6 +107,7 @@ export function createWorld(engine, settings, handlers) {
     setSettings(next) {
       ref.current = next
       audio.setVolume(next.volume)
+      rain.setLightningEnabled(next.lightning !== false)
       rain.applyQuality(engine.applyQuality(next.quality))
     },
     requestLock() {
@@ -125,6 +127,7 @@ export function createWorld(engine, settings, handlers) {
     Object.assign(world, {
       rainRef: rain,
       audioRef: audio,
+      stationRef: station,
       debugTeleport(x, z, yaw = 0, pitch = 0) {
         engine.camera.position.set(x, 1.62, z)
         controls.yaw = yaw

@@ -17,13 +17,15 @@ function clampNumber(value, [min, max], fallback) {
 }
 
 export function normalizeSettings(data) {
-  const fallback = { quality: 'medium', sensitivity: 1, volume: 0.7 }
+  const fallback = { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full' }
   if (!data || typeof data !== 'object') return fallback
   if (!QUALITY[data.quality]) return fallback
   return {
     quality: data.quality,
     sensitivity: clampNumber(data.sensitivity, SENSITIVITY_RANGE, fallback.sensitivity),
     volume: clampNumber(data.volume, VOLUME_RANGE, fallback.volume),
+    lightning: data.lightning !== false,
+    motion: data.motion === 'reduced' ? 'reduced' : 'full',
   }
 }
 

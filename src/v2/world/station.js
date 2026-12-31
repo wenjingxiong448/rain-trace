@@ -87,6 +87,53 @@ export function buildStation(scene, quality) {
   box(1.82, 0.08, 0.08, darkWood, 0.4, 2.37, -1.73)
   box(1.7, 0.05, 0.05, darkWood, 0.4, 1.65, -1.73)
   const glass = plane(1.7, 1.4, mat(0x7d98a8, { transparent: true, opacity: 0.14, roughness: 0.15, metalness: 0.1 }), 0.4, 1.65, -1.78)
+  // 玻璃雨痕：滑落的水滴与拖尾，闪电时被照亮
+  const glassRainUniforms = { uTime: { value: 0 }, uFlash: { value: 0 } }
+  const glassRainMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: glassRainUniforms,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform float uFlash;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float dropLayer(vec2 uv, vec2 scale, float speedBase) {
+        vec2 g = uv * scale;
+        vec2 cell = floor(g);
+        vec2 f = fract(g);
+        float rnd = hash(cell);
+        float speed = speedBase * (0.5 + rnd);
+        float y = fract(uTime * speed + rnd * 7.31);
+        vec2 dropPos = vec2(0.25 + rnd * 0.5, y * 1.4 - 0.2);
+        vec2 d = (f - dropPos) * vec2(2.2, 1.0);
+        float drop = smoothstep(0.12, 0.04, length(d));
+        // 拖尾只出现在水滴正上方的一条细窄竖带里
+        float dy = f.y - dropPos.y;
+        float trail = smoothstep(0.02, 0.06, dy) * (1.0 - smoothstep(0.06, 0.3, dy));
+        float tailMask = smoothstep(0.15, 0.03, abs(f.x - dropPos.x));
+        return drop + trail * tailMask * 0.6;
+      }
+      void main() {
+        float a = dropLayer(vUv, vec2(9.0, 12.0), 0.55);
+        a += dropLayer(vUv + vec2(0.37, 0.11), vec2(14.0, 18.0), 0.8) * 0.7;
+        a += 0.06;
+        vec3 col = vec3(0.72, 0.82, 0.9) * (1.0 + uFlash * 2.5);
+        gl_FragColor = vec4(col, a * 0.55);
+      }
+    `,
+  })
+  const glassRain = new THREE.Mesh(track(new THREE.PlaneGeometry(1.7, 1.42)), glassRainMat)
+  glassRain.position.set(0.4, 1.65, -1.775)
+  glassRain.renderOrder = 2
+  group.add(glassRain)
 
   // 窗帘（两侧布帘，顶端固定、底部渐大的褶皱，update 中轻微摆动）
   const curtainMat = mat(0x5a6a60, { roughness: 1, side: THREE.DoubleSide })
@@ -132,10 +179,30 @@ export function buildStation(scene, quality) {
   for (const [bx, bw, bh] of buildings) {
     box(bw, bh, 0.6, mat(0x121a20, { roughness: 1 }), bx, bh / 2, -7.4, { cast: false, receive: false })
   }
-  const dotMat = basicMat(0xd8a45c)
-  for (const [dx, dy] of [[-4.8, 1.6], [-4.3, 0.9], [-2.6, 2.4], [-2.2, 1.2], [0.4, 1.8], [2.8, 2.1], [2.4, 0.8], [5.1, 1.4]]) {
-    plane(0.09, 0.11, dotMat, dx, dy, -7.05)
+  // 远景剪影层
+  for (const [bx, bw, bh] of [[-6, 3.4, 2.3], [-1.4, 4.2, 3.2], [3.4, 3.6, 2.6], [7.4, 3.2, 1.9]]) {
+    box(bw, bh, 0.6, mat(0x080c10, { roughness: 1 }), bx, bh / 2, -9.7, { cast: false, receive: false })
   }
+  // 近景楼与亮窗
+  for (const [bx, bw, bh] of [[-3.6, 1.6, 1.9], [3.4, 1.8, 2.2]]) {
+    box(bw, bh, 0.5, mat(0x1a232b, { roughness: 1 }), bx, bh / 2, -6.1, { cast: false, receive: false })
+  }
+  const dotMat = basicMat(0xd8a45c)
+  for (const [dx, dy] of [[-4.8, 1.6], [-4.3, 0.9], [-2.6, 2.4], [-2.2, 1.2], [0.4, 1.8], [2.8, 2.1], [2.4, 0.8], [5.1, 1.4], [-3.7, 1.5], [-3.4, 0.8], [3.6, 1.9], [3.9, 1.1], [3.3, 0.6]]) {
+    plane(0.09, 0.11, dotMat, dx, dy, -6.02)
+  }
+  // 绿色灯牌
+  plane(0.5, 0.22, basicMat(0x1d4a38), -4.1, 2.1, -6.05)
+  // 江面与倒影光柱
+  plane(16, 1.1, basicMat(0x0c1820), 0.4, 0.3, -8.8)
+  for (const rx of [-3.2, -1.2, 0.8, 3.0]) {
+    plane(0.12, 0.85, mat(0x3a5866, { transparent: true, opacity: 0.22, roughness: 1 }), rx, 0.5, -8.79)
+  }
+  // 江边航标灯（红色闪烁）
+  const beaconMat = basicMat(0xff4438)
+  const beacon = new THREE.Mesh(track(new THREE.SphereGeometry(0.05, 10, 8)), beaconMat)
+  beacon.position.set(5.6, 0.55, -7.2)
+  group.add(beacon)
   cylinder(0.035, 0.045, 3.0, mat(0x20242a, { roughness: 0.7 }), -1.9, 1.5, -4.9)
   box(0.34, 0.1, 0.16, mat(0x20242a, { roughness: 0.7 }), -1.9, 3.02, -4.9)
   const streetGlow = new THREE.PointLight(0xd8b46a, 22, 12, 1.8)
@@ -436,13 +503,35 @@ export function buildStation(scene, quality) {
   }
   colliders.push(makeBox(3.2, 1.4, 0.16, 0.18))
 
-  // 地毯与顶灯（熄灭）
+  // 地毯与顶灯（熄灭的老式灯管，偶尔接触不良地闪几下）
   box(2.4, 0.012, 1.5, mat(0x5e2f2c, { roughness: 1 }), 0.2, 0.006, 0.3, { cast: false })
   cylinder(0.01, 0.01, 0.25, mat(0x20242a), 0, 2.98, 0.2, null, 8)
   const ceilingShade = new THREE.Mesh(track(new THREE.ConeGeometry(0.22, 0.18, 16)), mat(0x2a2a26, { roughness: 0.7 }))
   ceilingShade.position.set(0, 2.86, 0.2)
   ceilingShade.castShadow = true
   group.add(ceilingShade)
+  const tubeMat = mat(0x23282c, { emissive: 0xdfe8e8, emissiveIntensity: 0 })
+  cylinder(0.016, 0.016, 0.72, tubeMat, 0, 2.75, 0.2, [0, 0, Math.PI / 2], 10)
+  const tubeLight = new THREE.PointLight(0xdfe8e8, 0, 7, 1.8)
+  tubeLight.position.set(0, 2.68, 0.2)
+  group.add(tubeLight)
+  let nextFlicker = 6 + Math.random() * 10
+  let flickerT = 0
+
+  // 空气浮尘
+  const dustCount = 130
+  const dustGeo = track(new THREE.BufferGeometry())
+  const dustPos = new Float32Array(dustCount * 3)
+  const dustData = []
+  for (let i = 0; i < dustCount; i++) {
+    dustPos[i * 3] = -2.8 + Math.random() * 5.6
+    dustPos[i * 3 + 1] = 0.4 + Math.random() * 2.2
+    dustPos[i * 3 + 2] = -1.4 + Math.random() * 2.8
+    dustData.push({ vy: 0.012 + Math.random() * 0.02, phase: Math.random() * Math.PI * 2 })
+  }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
+  const dust = new THREE.Points(dustGeo, track(new THREE.PointsMaterial({ color: 0xcfc4a6, size: 0.014, transparent: true, opacity: 0.15, depthWrite: false })))
+  group.add(dust)
 
   // ---------- 交互登记 ----------
   const interactMeshes = {
@@ -482,9 +571,42 @@ export function buildStation(scene, quality) {
     const s = now.getSeconds() + now.getMilliseconds() / 1000
     const m = now.getMinutes() + s / 60
     const h = now.getHours() % 12 + m / 60
-    secondHand.rotation.z = -(s / 60) * Math.PI * 2
-    minuteHand.rotation.z = -(m / 60) * Math.PI * 2
-    hourHand.rotation.z = -(h / 12) * Math.PI * 2
+    secondHand.rotation.z = (s / 60) * Math.PI * 2
+    minuteHand.rotation.z = (m / 60) * Math.PI * 2
+    hourHand.rotation.z = (h / 12) * Math.PI * 2
+  }
+
+  // 接触不良的老式灯管：偶尔猛闪几下，然后熄灭
+  function stepFlicker(dt) {
+    if (flickerT > 0) {
+      flickerT -= dt
+      const k = Math.max(flickerT, 0) / 0.55
+      const level = Math.abs(Math.sin(flickerT * 34)) * k
+      tubeLight.intensity = level * 1.5
+      tubeMat.emissiveIntensity = level * 1.2
+    } else {
+      tubeLight.intensity = 0
+      tubeMat.emissiveIntensity = 0
+      nextFlicker -= dt
+      if (nextFlicker <= 0) {
+        flickerT = 0.55
+        nextFlicker = 7 + Math.random() * 16
+      }
+    }
+  }
+
+  let stationTime = 0
+
+  function stepDust(dt) {
+    const pos = dustGeo.attributes.position
+    for (let i = 0; i < dustCount; i++) {
+      const d = dustData[i]
+      let y = pos.getY(i) - d.vy * dt
+      if (y < 0.35) y = 2.6
+      pos.setY(i, y)
+      pos.setX(i, pos.getX(i) + Math.sin(stationTime * 0.4 + d.phase) * 0.01 * dt)
+    }
+    pos.needsUpdate = true
   }
 
   return {
@@ -493,7 +615,7 @@ export function buildStation(scene, quality) {
     occluders,
     pickables,
     state,
-    lights: { lampLight, bulbMat, dialMat, moon, lightning, streetGlow },
+    lights: { lampLight, bulbMat, dialMat, moon, lightning, streetGlow, tubeLight, tubeMat },
     setLamp(on) {
       state.lampOn = on
       lampLight.intensity = on ? 6 : 0
@@ -509,15 +631,27 @@ export function buildStation(scene, quality) {
     setRadioDial(on) {
       dialMat.emissiveIntensity = on ? 1.1 : 0
     },
-    update(dt) {
+    update(dt, env = {}) {
+      this.t = (this.t || 0) + dt
+      this.motion = env.motion || 'full'
+      stationTime = this.t
       stepTweens(dt)
       stepClock()
-      // 窗帘随穿堂风轻微摆动
-      this.t = (this.t || 0) + dt
-      for (let i = 0; i < curtains.length; i++) {
-        curtains[i].rotation.x = Math.sin(this.t * 0.8 + i * 1.7) * 0.012
-        curtains[i].rotation.z = Math.sin(this.t * 0.5 + i) * 0.008
+      stepFlicker(dt)
+      const full = env.motion !== 'reduced'
+      if (full) {
+        // 窗帘随穿堂风轻微摆动，浮尘在灯光下缓慢漂移
+        for (let i = 0; i < curtains.length; i++) {
+          curtains[i].rotation.x = Math.sin(this.t * 0.8 + i * 1.7) * 0.012
+          curtains[i].rotation.z = Math.sin(this.t * 0.5 + i) * 0.008
+        }
+        stepDust(dt)
+        glassRainUniforms.uTime.value += dt
+      } else {
+        glassRainUniforms.uTime.value += dt * 0.3
       }
+      glassRainUniforms.uFlash.value = env.flash || 0
+      beacon.visible = (this.t % 1.6) < 0.9
     },
     dispose() {
       scene.remove(group)

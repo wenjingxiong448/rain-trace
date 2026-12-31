@@ -235,6 +235,20 @@ export default function V2App() {
                 onChange={event => updateSettings({ volume: Number(event.target.value) })}
               />
             </div>
+            <div className="v2-setting">
+              <label>闪电</label>
+              <button
+                type="button"
+                onClick={() => updateSettings({ lightning: !settings.lightning })}
+              >{settings.lightning ? '开' : '关'}</button>
+            </div>
+            <div className="v2-setting">
+              <label>动态效果</label>
+              <button
+                type="button"
+                onClick={() => updateSettings({ motion: settings.motion === 'full' ? 'reduced' : 'full' })}
+              >{settings.motion === 'full' ? '标准' : '减弱'}</button>
+            </div>
             <button type="button" className="v2-ghost" onClick={backToMenu}>返回主菜单</button>
           </div>
         </div>
