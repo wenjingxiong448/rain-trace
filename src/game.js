@@ -22,6 +22,7 @@ export const kinds = { time: '校准时刻', choice: '核对结论', map: '叠�
 
 export function fresh() {
   return { ch: 0, done: 0, stage: 'intro', page: null, read: [], flips: [], bookmarks: [],
+    draft: null, back: false, weather: null, attach: null,
     hints: tasks.map(() => 0), mistakes: 0, seconds: 0, notes: '', ending: null, at: Date.now() }
 }
 
@@ -36,7 +37,7 @@ export function solve(game, value) {
   const task = tasks[game.done]
   if (game.stage !== 'desk' || task?.ch !== game.ch || !ready(game, task)) return game
   if (!matches(task, value)) return { ...game, mistakes: game.mistakes + 1 }
-  return { ...game, done: game.done + 1, stage: 'result' }
+  return { ...game, done: game.done + 1, stage: 'result', draft: null, back: false }
 }
 
 export function advance(game) {
@@ -57,6 +58,7 @@ export function rewind(game, ch) {
   if (!Number.isInteger(ch) || ch < 0 || ch > game.ch) return game
   const keep = id => catalog[id].ch < ch
   return { ...game, ch, done: offset(ch), stage: 'intro', ending: null, page: null,
+    draft: null, back: false, weather: null, attach: null,
     read: game.read.filter(keep), flips: game.flips.filter(keep), bookmarks: game.bookmarks.filter(keep),
     hints: game.hints.map((n, i) => i < offset(ch) ? n : 0) }
 }

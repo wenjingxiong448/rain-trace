@@ -32,13 +32,12 @@ function Index({ game, selected, choose }) {
 }
 
 function Page({ game, update, selected, choose }) {
-  const [back, flip] = useState(false)
+  const back = game.back
   const file = catalog[selected]
   const pin = game.bookmarks.includes(selected)
   const index = files.indexOf(file)
   function turn() {
-    if (!game.flips.includes(selected)) update({ flips: [...game.flips, selected] })
-    flip(!back)
+    update({ back: !back, flips: game.flips.includes(selected) ? game.flips : [...game.flips, selected] })
   }
   return <section className="reader">
     <article className={`folio ${back ? 'verso' : ''}`} key={String(back)}>
@@ -66,7 +65,7 @@ export default function Desk({ game, update, children }) {
   const selected = game.page ?? files[0].id
   const [tab, switchTab] = useState(game.stage === 'report' ? 2 : 1)
   function choose(id) {
-    update({ page: id, read: game.read.includes(id) ? game.read : [...game.read, id] })
+    update({ page: id, back: false, read: game.read.includes(id) ? game.read : [...game.read, id] })
     switchTab(1)
   }
   return <main className={`desk tab-${tab}`}>

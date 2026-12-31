@@ -1,12 +1,10 @@
-import { useState } from 'react'
 import { Check, Circle, Home, Lock, PenLine, Stamp } from 'lucide-react'
 import { hasMarks, marks, verdict } from '../game.js'
 import { endings } from '../data/ending.js'
 import { Stats } from './Notebook.jsx'
 
-export function Report({ game, choose, sign }) {
-  const [weather, setWeather] = useState(null)
-  const [attach, setAttach] = useState(null)
+export function Report({ game, choose, sign, update }) {
+  const { weather, attach } = game
   const result = verdict(game, weather, weather === 'sun' ? 'none' : attach)
   const unlocked = hasMarks(game)
   const choices = (selected, set, options) => options.map(([value, label, locked]) =>
@@ -22,13 +20,13 @@ export function Report({ game, choose, sign }) {
       <button className="reference" onClick={() => choose('keys')}>借伞牌编例</button>
     </div>
     <h3>展墙正文</h3>
-    {choices(weather, setWeather, [
+    {choices(weather, weather => update({ weather }), [
       ['sun','只印原年报：晴，0.0 毫米'],
       ['rain','保留北坡读数，补记东汀降雨，雨量未测'],
     ])}
     {weather === 'rain' && <>
       <h3>随附材料</h3>
-      {choices(attach, setAttach, [
+      {choices(attach, attach => update({ attach }), [
         ['none','仅刊正文，原始材料全部封存'],
         ['map','附 D4 地图与遮名附报'],
         ['voice',unlocked ? '附地图、遮名附报与授权口述' : `口述授权 · 借伞牌 ${marks.filter(f => game.flips.includes(f.id)).length}/5`,!unlocked],

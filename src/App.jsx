@@ -33,18 +33,19 @@ export default function App() {
   const [volume, changeVolume] = useState(0)
   const [run, reset] = useState(0)
   const stage = game?.stage
+  const active = playing && !panel && !ask && stage !== 'ending'
 
   useEffect(() => {
     if (playing && game) setError(!writeSlot('auto', game, collection))
   }, [playing, game, collection])
 
   useEffect(() => {
-    if (!playing || panel || ask || stage === 'ending') return
+    if (!active) return
     const tick = setInterval(() => {
       if (!document.hidden) setGame(s => ({ ...s, seconds: s.seconds + 1 }))
     }, 1000)
     return () => clearInterval(tick)
-  }, [playing, panel, ask, stage])
+  }, [active, run])
 
   useEffect(() => { window.scrollTo(0,0) }, [stage, playing, run])
   useEffect(() => {
@@ -93,7 +94,7 @@ export default function App() {
       </header>
       {['intro','result','outro'].includes(stage) && <Scene key={stage} game={game} next={() => setGame(advance)}/>}
       {(stage === 'desk' || stage === 'report') && <Desk key={run} game={game} update={update}>
-        {choose => stage === 'report' ? <Report game={game} choose={choose} sign={sign}/> : <Puzzle game={game} update={update} choose={choose}/>}
+        {choose => stage === 'report' ? <Report game={game} choose={choose} sign={sign} update={update}/> : <Puzzle game={game} update={update} choose={choose}/>}
       </Desk>}
       {stage === 'ending' && <End game={game} revise={() => update({ stage: 'report', ending: null })} home={() => play(false)}/>}
     </>}

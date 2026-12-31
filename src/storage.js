@@ -20,12 +20,30 @@ function validStage(s) {
   return s.stage === 'desk' && s.done < offset(s.ch + 1)
 }
 
+function validDraft(s) {
+  if (s.draft === null) return true
+  if (s.stage !== 'desk') return false
+  const t = tasks[s.done], v = s.draft
+  switch (t?.kind) {
+    case 'choice': return integer(v, t.options.length - 1)
+    case 'order': return unique(v, t.options.length, n => integer(n, t.options.length - 1))
+    case 'pair': return unique(v, 2, id => t.candidates.includes(id) && s.read.includes(id))
+    case 'cell': return typeof v === 'string' && /^[A-E][1-5]$/.test(v)
+    case 'map': return Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && Math.abs(n) <= 2)
+    case 'time': return typeof v === 'string' && /^\d{0,2}(:\d{1,2})?$/.test(v)
+    default: return false
+  }
+}
+
 function validGame(s) {
   return s && integer(s.ch, last) && integer(s.done, tasks.length)
     && s.done >= offset(s.ch) && s.done <= offset(s.ch + 1)
     && unique(s.read, files.length, id => typeof id === 'string' && Object.hasOwn(catalog, id) && catalog[id].ch <= s.ch)
     && ((s.page === null && s.stage !== 'desk') || s.read.includes(s.page))
     && unique(s.flips, files.length, id => s.read.includes(id) && catalog[id].back)
+    && (s.back === false || (s.back === true && s.flips.includes(s.page)))
+    && [null,'sun','rain'].includes(s.weather) && [null,'none','map','voice'].includes(s.attach)
+    && validDraft(s)
     && unique(s.bookmarks, files.length, id => s.read.includes(id))
     && tasks.slice(0, s.done).every(t => requirements(t).every(id => s.read.includes(id)))
     && Array.isArray(s.hints) && s.hints.length === tasks.length && s.hints.every(n => integer(n, 3))
@@ -40,9 +58,10 @@ export function encode(game, collection) {
 export function decode(text) {
   if (text.length > 100000) throw new Error('文件过大')
   const data = JSON.parse(text)
-  if (data?.tag !== tag || data.version !== version || !validGame(data.game)
+  const progress = { draft: null, back: false, weather: null, attach: null, ...data?.game }
+  if (data?.tag !== tag || data.version !== version || !validGame(progress)
     || !unique(data.collection, 4, endingKey)) throw new Error('存档版本或内容不符')
-  const game = Object.fromEntries(Object.keys(fresh()).map(k => [k, data.game[k]]))
+  const game = Object.fromEntries(Object.keys(fresh()).map(k => [k, progress[k]]))
   return { game, collection: data.collection }
 }
 

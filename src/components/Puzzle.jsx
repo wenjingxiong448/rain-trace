@@ -13,14 +13,14 @@ function Evidence({ id, game, choose }) {
 export default function Puzzle({ game, update, choose }) {
   const t = tasks[game.done]
   const { kind } = t
-  const [value, setValue] = useState({ map: [0,0], pair: [], order: [], time: '' }[kind] ?? null)
+  const value = game.draft ?? { map: [0,0], pair: [], order: [], time: '' }[kind] ?? null
   const [feedback, say] = useState('')
   const level = game.hints[game.done]
   const canCheck = ready(game, t)
   const complete = { pair: value?.length === 2, order: value?.length === t.options?.length,
     choice: value !== null, cell: !!value, map: true, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(value) }[kind]
 
-  function change(v) { say(''); setValue(v) }
+  function change(v) { say(''); update({ draft: v }) }
   function select(key) {
     if (kind === 'choice') return change(key)
     if (value.includes(key)) return change(value.filter(x => x !== key))

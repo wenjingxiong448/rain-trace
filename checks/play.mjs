@@ -60,6 +60,9 @@ await check(async page => {
   }
   await page.getByRole('heading', { name: '雨停以后' }).waitFor()
   await click('起草报告')
+  await click('调查笔记')
+  assert.notEqual(await page.locator('.stats span').first().textContent(), '调查 00:00:00')
+  await click('关闭')
   for (const [index, title] of ['晴天','雨量不明','局部降雨','明日有雨'].entries()) {
     await options.nth(index ? 1 : 0).click()
     if (index) await options.nth(index + 1).click()
