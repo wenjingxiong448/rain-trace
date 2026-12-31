@@ -1,0 +1,15 @@
+@import '@fontsource/ma-shan-zheng/chinese-simplified.css';
+
+* { box-sizing: border-box; letter-spacing: 0; }
+:root {
+  --brush: 'Ma Shan Zheng', KaiTi, STKaiti, serif;
+  --song: 'Songti SC', SimSun, 'Noto Serif CJK SC', serif;
+  --mono: 'Cascadia Mono', Consolas, monospace;
+  --coral: #ff7959;
+  --paper: #f4f2df;
+  --muted: #adbfbb;
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+body { min-width: 300px; }
+.river { position: fixed; inset: 0; height: 100%; width: 100%; image-rendering: pixelated; pointer-events: none; z-index: -2; }
+.logo { font: 400 112px/1 var(--brush); margin: 0; color: #fff9e8; text-shadow: 2px 4px 10px #00181d66; }
