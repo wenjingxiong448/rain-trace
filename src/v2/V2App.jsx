@@ -70,9 +70,11 @@ export default function V2App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, showCaption])
 
-  // 有遮罩时暂停渲染与调查。
+  // 有遮罩时暂停渲染、清空按键并挂起调查。
   useEffect(() => {
-    engineRef.current?.setPaused(paused || !!note)
+    const overlay = paused || !!note
+    engineRef.current?.setPaused(overlay)
+    worldRef.current?.setPaused(overlay)
   }, [paused, note])
 
   // Esc 暂停；E 与世界交互。

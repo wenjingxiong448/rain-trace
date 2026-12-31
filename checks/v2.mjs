@@ -28,6 +28,14 @@ try {
   })
   assert.ok(rainMoved, '雨滴必须动起来')
 
+  // 按 W 应朝窗户方向移动（-z）
+  const z0 = await page.evaluate(() => window.__v2World.getPos().z)
+  await page.keyboard.down('w')
+  await page.waitForTimeout(600)
+  await page.keyboard.up('w')
+  const z1 = await page.evaluate(() => window.__v2World.getPos().z)
+  assert.ok(z1 < z0 - 0.2, `W 键应前进: ${z0} -> ${z1}`)
+
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })
   console.log('v2 冒烟检查通过：渲染循环正常，无页面报错')
