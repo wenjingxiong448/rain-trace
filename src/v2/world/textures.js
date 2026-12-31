@@ -1,0 +1,436 @@
+import * as THREE from 'three'
+
+// 程序化贴图工厂：全部由 Canvas 现场绘制，原创生成，无第三方资源。
+// 用于墙面磨损、木纹、铁皮锈迹、带排版的纸面等，替代纯色方块的塑料感。
+
+function canvasTexture(w, h, draw, repeat = null) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  draw(ctx, w, h)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  if (repeat) {
+    tex.wrapS = THREE.RepeatWrapping
+    tex.wrapT = THREE.RepeatWrapping
+    tex.repeat.set(repeat[0], repeat[1])
+  }
+  return tex
+}
+
+function noise(ctx, w, h, count, alpha) {
+  for (let i = 0; i < count; i++) {
+    const dark = Math.random() > 0.5
+    ctx.fillStyle = dark ? `rgba(30,24,16,${alpha})` : `rgba(255,250,235,${alpha})`
+    ctx.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5)
+  }
+}
+
+// 泛黄上墙：颗粒、水渍与细裂纹
+export function wallTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#b0a486'
+    ctx.fillRect(0, 0, w, h)
+    const shade = ctx.createLinearGradient(0, 0, 0, h)
+    shade.addColorStop(0, 'rgba(40,34,22,0.22)')
+    shade.addColorStop(0.35, 'rgba(40,34,22,0.05)')
+    shade.addColorStop(1, 'rgba(255,246,220,0.10)')
+    ctx.fillStyle = shade
+    ctx.fillRect(0, 0, w, h)
+    noise(ctx, w, h, 3600, 0.05)
+    // 水渍
+    for (let i = 0; i < 7; i++) {
+      const x = Math.random() * w
+      const y = Math.random() * h * 0.6
+      const r = 40 + Math.random() * 90
+      const stain = ctx.createRadialGradient(x, y, 4, x, y, r)
+      stain.addColorStop(0, 'rgba(84,70,44,0.16)')
+      stain.addColorStop(1, 'rgba(84,70,44,0)')
+      ctx.fillStyle = stain
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+    // 细裂纹
+    ctx.strokeStyle = 'rgba(58,48,32,0.28)'
+    ctx.lineWidth = 1
+    for (let i = 0; i < 4; i++) {
+      let x = Math.random() * w
+      let y = Math.random() * h * 0.5
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      for (let s = 0; s < 6; s++) {
+        x += (Math.random() - 0.5) * 60
+        y += 30 + Math.random() * 50
+        ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+    }
+  }, [3, 1.6])
+}
+
+// 绿色墙裙：磨白划痕与上下缘光影
+export function skirtTexture() {
+  return canvasTexture(512, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#2e4a41'
+    ctx.fillRect(0, 0, w, h)
+    noise(ctx, w, h, 1800, 0.05)
+    // 竖向磨白
+    for (let i = 0; i < 14; i++) {
+      const x = Math.random() * w
+      ctx.fillStyle = 'rgba(210,220,205,0.07)'
+      ctx.fillRect(x, 0, 2 + Math.random() * 8, h)
+    }
+    ctx.fillStyle = 'rgba(255,255,240,0.16)'
+    ctx.fillRect(0, 6, w, 3)
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'
+    ctx.fillRect(0, h - 10, w, 8)
+    // 掉漆斑点
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(140,132,108,${0.12 + Math.random() * 0.15})`
+      ctx.beginPath()
+      ctx.ellipse(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 1 + Math.random() * 3, Math.random() * 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }, [3.5, 1])
+}
+
+// 木纹（桌面）：木纹条、结疤与划痕
+export function woodTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#6a5233'
+    ctx.fillRect(0, 0, w, h)
+    // 木纹条
+    for (let y = 0; y < h; y += 3) {
+      const wave = Math.sin(y * 0.08) * 6 + Math.sin(y * 0.023) * 14
+      ctx.strokeStyle = `rgba(58,42,22,${0.12 + Math.random() * 0.14})`
+      ctx.lineWidth = 1 + Math.random()
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.bezierCurveTo(w * 0.3, y + wave, w * 0.7, y - wave, w, y)
+      ctx.stroke()
+    }
+    // 结疤
+    for (let i = 0; i < 3; i++) {
+      const x = Math.random() * w
+      const y = Math.random() * h
+      ctx.fillStyle = 'rgba(52,38,20,0.5)'
+      ctx.beginPath()
+      ctx.ellipse(x, y, 6 + Math.random() * 6, 3 + Math.random() * 4, Math.random(), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // 使用划痕
+    for (let i = 0; i < 16; i++) {
+      ctx.strokeStyle = `rgba(230,215,180,${0.06 + Math.random() * 0.1})`
+      ctx.lineWidth = 1
+      const x1 = Math.random() * w
+      const y1 = Math.random() * h
+      ctx.beginPath()
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x1 + (Math.random() - 0.5) * 90, y1 + (Math.random() - 0.5) * 24)
+      ctx.stroke()
+    }
+    noise(ctx, w, h, 900, 0.04)
+  })
+}
+
+// 地板拼条
+export function floorTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#5c4630'
+    ctx.fillRect(0, 0, w, h)
+    const plank = 64
+    for (let row = 0; row < h / plank; row++) {
+      const offset = (row % 2) * 160
+      for (let x = -160; x < w; x += 320) {
+        const light = 0.9 + Math.random() * 0.2
+        ctx.fillStyle = `rgba(${92 * light},${70 * light},${46 * light},1)`
+        ctx.fillRect(x + offset, row * plank, 316, plank - 2)
+        ctx.fillStyle = 'rgba(30,22,12,0.55)'
+        ctx.fillRect(x + offset, row * plank + plank - 3, 316, 2)
+        ctx.fillRect(x + offset + 314, row * plank, 2, plank)
+      }
+    }
+    // 木纹
+    for (let i = 0; i < 120; i++) {
+      const y = Math.random() * h
+      ctx.strokeStyle = `rgba(40,30,16,${0.08 + Math.random() * 0.1})`
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(w, y + (Math.random() - 0.5) * 10)
+      ctx.stroke()
+    }
+    noise(ctx, w, h, 2200, 0.06)
+    // 磨损路径
+    const wear = ctx.createLinearGradient(0, 0, w, 0)
+    wear.addColorStop(0, 'rgba(200,185,150,0.05)')
+    wear.addColorStop(0.5, 'rgba(200,185,150,0.14)')
+    wear.addColorStop(1, 'rgba(200,185,150,0.05)')
+    ctx.fillStyle = wear
+    ctx.fillRect(0, 0, w, h)
+  }, [2.6, 1.3])
+}
+
+// 铁皮柜：拉丝、锈斑与边角磨损
+export function metalTexture() {
+  return canvasTexture(512, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#3c4a44'
+    ctx.fillRect(0, 0, w, h)
+    // 横向拉丝
+    for (let y = 0; y < h; y += 2) {
+      ctx.strokeStyle = `rgba(255,255,240,${Math.random() * 0.05})`
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(w, y)
+      ctx.stroke()
+    }
+    noise(ctx, w, h, 1400, 0.05)
+    // 锈斑簇
+    for (let i = 0; i < 9; i++) {
+      const cx = Math.random() * w
+      const cy = Math.random() * h
+      for (let j = 0; j < 14; j++) {
+        const r = 2 + Math.random() * 10
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(128,72,34,0.4)' : 'rgba(96,54,26,0.35)'
+        ctx.beginPath()
+        ctx.ellipse(cx + (Math.random() - 0.5) * 34, cy + (Math.random() - 0.5) * 30, r * 0.6, r * 0.4, Math.random() * 3, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    // 边缘磨损
+    ctx.fillStyle = 'rgba(200,205,195,0.14)'
+    ctx.fillRect(0, 0, w, 6)
+    ctx.fillRect(0, 0, 6, h)
+  })
+}
+
+// 排版纸面（年报 / 便签 / 文件）
+export function documentTexture({ title, lines, width = 256, height = 340, redHeader = false, stamp = null }) {
+  return canvasTexture(width, height, (ctx, w, h) => {
+    ctx.fillStyle = '#e6dcc0'
+    ctx.fillRect(0, 0, w, h)
+    noise(ctx, w, h, 500, 0.035)
+    ctx.strokeStyle = 'rgba(80,64,40,0.6)'
+    ctx.strokeRect(6, 6, w - 12, h - 12)
+    let y = 30
+    ctx.fillStyle = '#3a2f1e'
+    ctx.textAlign = 'center'
+    ctx.font = `${redHeader ? 'bold ' : ''}15px "SimSun", serif`
+    if (redHeader) {
+      ctx.fillStyle = '#8e2f2a'
+      ctx.fillText(title, w / 2, y)
+      ctx.fillStyle = '#3a2f1e'
+    } else {
+      ctx.fillText(title, w / 2, y)
+    }
+    y += 12
+    ctx.strokeStyle = 'rgba(142,47,42,0.7)'
+    ctx.beginPath()
+    ctx.moveTo(w * 0.18, y)
+    ctx.lineTo(w * 0.82, y)
+    ctx.stroke()
+    y += 26
+    ctx.textAlign = 'left'
+    ctx.font = '13px "SimSun", serif'
+    for (const line of lines) {
+      ctx.fillText(line, 22, y)
+      y += 26
+      ctx.strokeStyle = 'rgba(90,74,48,0.35)'
+      ctx.beginPath()
+      ctx.moveTo(20, y - 8)
+      ctx.lineTo(w - 20, y - 8)
+      ctx.stroke()
+    }
+    if (stamp) {
+      ctx.strokeStyle = 'rgba(178,44,36,0.75)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.arc(stamp.x, stamp.y, 26, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = 'rgba(178,44,36,0.75)'
+      ctx.font = '11px serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('北坡气象站', stamp.x, stamp.y - 2)
+      ctx.fillText('档案专用', stamp.x, stamp.y + 12)
+    }
+  })
+}
+
+// 挂历（1998 年 8 月）
+export function calendarTexture() {
+  return canvasTexture(256, 380, (ctx, w, h) => {
+    ctx.fillStyle = '#f0e8d2'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#8e2f2a'
+    ctx.fillRect(0, 0, w, 92)
+    ctx.fillStyle = '#f5e9c8'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 34px "Ma Shan Zheng", serif'
+    ctx.fillText('八月', w / 2, 56)
+    ctx.font = '14px "SimSun", serif'
+    ctx.fillText('一九九八年 · 节气', w / 2, 80)
+    ctx.fillStyle = '#3a3222'
+    ctx.font = '16px "SimSun", serif'
+    const days = ['日', '一', '二', '三', '四', '五', '六']
+    days.forEach((d, i) => ctx.fillText(d, 30 + i * 33, 128))
+    let day = 1
+    for (let row = 0; row < 5 && day <= 31; row++) {
+      for (let col = 0; col < 7 && day <= 31; col++) {
+        const x = 30 + col * 33
+        const y = 160 + row * 44
+        ctx.fillStyle = col === 0 ? '#8e2f2a' : '#3a3222'
+        ctx.fillText(String(day), x, y)
+        day++
+      }
+    }
+    ctx.fillStyle = 'rgba(90,70,40,0.5)'
+    ctx.font = '12px "SimSun", serif'
+    ctx.fillText('北坡气象站 赠', w / 2, h - 20)
+    noise(ctx, w, h, 400, 0.04)
+  })
+}
+
+// 时钟表盘
+export function clockTexture() {
+  return canvasTexture(256, 256, (ctx, w, h) => {
+    const c = w / 2
+    ctx.fillStyle = '#e8e2cc'
+    ctx.beginPath()
+    ctx.arc(c, c, c - 4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#2a2620'
+    ctx.lineWidth = 6
+    ctx.beginPath()
+    ctx.arc(c, c, c - 6, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#3a352c'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = 'bold 26px serif'
+    ctx.fillText('12', c, 40)
+    ctx.fillText('6', c, w - 40)
+    ctx.fillText('3', w - 40, c)
+    ctx.fillText('9', 40, c)
+    ctx.strokeStyle = '#3a352c'
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2
+      const long = i % 5 === 0
+      ctx.lineWidth = long ? 3 : 1
+      const r1 = long ? c - 30 : c - 22
+      const r2 = c - 14
+      ctx.beginPath()
+      ctx.moveTo(c + Math.sin(a) * r1, c - Math.cos(a) * r1)
+      ctx.lineTo(c + Math.sin(a) * r2, c - Math.cos(a) * r2)
+      ctx.stroke()
+    }
+    ctx.font = '11px serif'
+    ctx.fillStyle = 'rgba(58,53,44,0.7)'
+    ctx.fillText('临川钟表厂', c, c + 44)
+  })
+}
+
+// 气象观测图（折线图）
+export function chartTexture() {
+  return canvasTexture(400, 300, (ctx, w, h) => {
+    ctx.fillStyle = '#eee6cc'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = 'rgba(70,60,40,0.4)'
+    for (let x = 30; x < w; x += 42) {
+      ctx.beginPath()
+      ctx.moveTo(x, 30)
+      ctx.lineTo(x, h - 30)
+      ctx.stroke()
+    }
+    for (let y = 30; y < h - 20; y += 34) {
+      ctx.beginPath()
+      ctx.moveTo(30, y)
+      ctx.lineTo(w - 20, y)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#3a3222'
+    ctx.font = '16px "SimSun", serif'
+    ctx.textAlign = 'center'
+    ctx.fillText('北坡观测站 · 逐时降水观测', w / 2, 22)
+    // 降水折线（8 月 17 日：全天为 0）
+    ctx.strokeStyle = '#8e2f2a'
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    for (let i = 0; i <= 14; i++) {
+      const x = 34 + i * 26
+      const y = h - 44
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+    ctx.fillStyle = '#5a5040'
+    ctx.font = '12px "SimSun", serif'
+    ctx.fillText('降水量记录：0.0 mm（全天）', w / 2, h - 10)
+    noise(ctx, w, h, 300, 0.04)
+  })
+}
+
+// 搪瓷缸侧面
+export function enamelTexture() {
+  return canvasTexture(160, 110, (ctx, w, h) => {
+    ctx.fillStyle = '#dfe3dc'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#33566b'
+    ctx.fillRect(0, 0, w, 14)
+    ctx.fillRect(0, h - 14, w, 14)
+    ctx.fillStyle = '#8e2f2a'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 22px "Ma Shan Zheng", serif'
+    ctx.fillText('先进生产者', w / 2, h / 2 + 8)
+    noise(ctx, w, h, 260, 0.06)
+    // 磕碰露铁
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = 'rgba(70,70,72,0.8)'
+      ctx.beginPath()
+      ctx.arc(Math.random() * w, 14 + Math.random() * (h - 28), 1.5 + Math.random() * 2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+}
+
+// 收音机刻度盘
+export function dialTexture() {
+  return canvasTexture(256, 96, (ctx, w, h) => {
+    ctx.fillStyle = '#141210'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = '#c8b070'
+    ctx.fillStyle = '#c8b070'
+    ctx.font = '12px serif'
+    ctx.textAlign = 'center'
+    for (let i = 0; i <= 12; i++) {
+      const x = 20 + i * 19.6
+      const long = i % 3 === 0
+      ctx.beginPath()
+      ctx.moveTo(x, 54)
+      ctx.lineTo(x, long ? 34 : 44)
+      ctx.stroke()
+      if (long) ctx.fillText(String(88 + i * 2), x, 26)
+    }
+    ctx.fillStyle = '#8e2f2a'
+    ctx.font = '10px serif'
+    ctx.fillText('MHz', w - 30, 80)
+    ctx.fillText('中波', 26, 80)
+  })
+}
+
+// 标签（打字机风）
+export function labelTexture(text, sub = '') {
+  return canvasTexture(160, 76, (ctx, w, h) => {
+    ctx.fillStyle = '#d8cdb0'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = 'rgba(80,66,44,0.7)'
+    ctx.strokeRect(4, 4, w - 8, h - 8)
+    ctx.fillStyle = '#3a3222'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 20px "SimSun", serif'
+    ctx.fillText(text, w / 2, 32)
+    if (sub) {
+      ctx.font = '12px "SimSun", serif'
+      ctx.fillText(sub, w / 2, 56)
+    }
+    noise(ctx, w, h, 160, 0.05)
+  })
+}

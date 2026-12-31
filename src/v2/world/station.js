@@ -1,5 +1,9 @@
 import * as THREE from 'three'
 import { makeBox } from '../engine/collision.js'
+import {
+  wallTexture, skirtTexture, woodTexture, floorTexture, metalTexture,
+  calendarTexture, clockTexture, chartTexture, documentTexture,
+} from './textures.js'
 
 // 旧气象站办公室：程序化几何 + 怀旧配色（方案 §7）。
 // 内部空间：x ∈ [-3.5, 3.5]，z ∈ [-1.7, 1.7]，层高 3.1；窗在前墙。
@@ -48,10 +52,11 @@ export function buildStation(scene, quality) {
   }
 
   // ---------- 围护结构 ----------
-  const wallMat = mat(0x8a8267, { roughness: 0.96 })
-  const skirtMat = mat(0x2f4a41, { roughness: 0.92 })
-  const woodMat = mat(0x54402e, { roughness: 0.85 })
+  const wallMat = mat(0xb0a486, { roughness: 0.96, map: wallTexture() })
+  const skirtMat = mat(0x2e4a41, { roughness: 0.92, map: skirtTexture() })
+  const woodMat = mat(0x5c4630, { roughness: 0.85, map: floorTexture() })
   const darkWood = mat(0x4a3a28, { roughness: 0.8 })
+  const deskWoodMat = mat(0x6a5233, { roughness: 0.7, map: woodTexture() })
   const paperMat = mat(0xe8dfc4, { roughness: 0.9 })
   const brassMat = mat(0xb99a5a, { roughness: 0.35, metalness: 0.6 })
 
@@ -134,7 +139,7 @@ export function buildStation(scene, quality) {
   group.add(lampLight)
 
   // ---------- 办公桌 ----------
-  const deskTop = box(1.6, 0.06, 0.8, darkWood, 1.7, 0.78, -1.15)
+  const deskTop = box(1.6, 0.06, 0.8, deskWoodMat, 1.7, 0.78, -1.15)
   for (const [lx, lz] of [[0.98, -1.49], [2.42, -1.49], [0.98, -0.81], [2.42, -0.81]]) {
     box(0.06, 0.75, 0.06, darkWood, lx, 0.375, lz)
   }
@@ -164,9 +169,27 @@ export function buildStation(scene, quality) {
   phoneGroup.add(phoneBase, handset)
   group.add(phoneGroup)
 
-  // 年报（可拿起查看）
-  const report = box(0.24, 0.012, 0.32, mat(0xdccfae, { roughness: 0.95 }), 1.62, 0.842, -1.02)
+  // 年报（可拿起查看）：正面为可读排版的公文
+  const reportFront = documentTexture({
+    title: '北坡气象观测站 · 年报摘录',
+    lines: ['日期：2003年8月17日', '天气：晴', '降水量：0.0 毫米', '观测员：林岑', '复核：沈唯'],
+    stamp: { x: 128, y: 292 },
+  })
+  const reportSideMat = mat(0xcabf9e, { roughness: 0.95 })
+  const report = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.24, 0.012, 0.32)),
+    [
+      reportSideMat, reportSideMat,
+      mat(0xe6dcc0, { roughness: 0.92, map: reportFront }),
+      mat(0xd8cdb0, { roughness: 0.95 }),
+      reportSideMat, reportSideMat,
+    ],
+  )
+  report.position.set(1.62, 0.842, -1.02)
   report.rotation.y = 0.16
+  report.castShadow = true
+  report.receiveShadow = true
+  group.add(report)
 
   // 椅子
   box(0.44, 0.06, 0.42, darkWood, 1.6, 0.46, -0.45)
@@ -178,7 +201,7 @@ export function buildStation(scene, quality) {
   colliders.push(makeBox(1.6, -0.45, 0.26, 0.26))
 
   // ---------- 档案柜 ----------
-  const cabinetMat = mat(0x37453f, { roughness: 0.55, metalness: 0.35 })
+  const cabinetMat = mat(0x3c4a44, { roughness: 0.5, metalness: 0.45, map: metalTexture() })
   box(0.55, 1.34, 0.6, cabinetMat, -2.7, 0.67, -1.3)
   const drawerGroup = new THREE.Group()
   const drawerFront = box(0.47, 0.28, 0.03, cabinetMat, -2.7, 1.11, -0.985)
@@ -211,13 +234,35 @@ export function buildStation(scene, quality) {
 
   // ---------- 墙面细节 ----------
   plane(1.5, 0.95, mat(0x4a3826, { roughness: 1 }), -3.485, 1.75, 0.1, [0, Math.PI / 2, 0])
-  for (const [by, bw, bh, color] of [
-    [1.95, 0.2, 0.27, 0xdcd3b4], [1.62, 0.24, 0.2, 0xcfc4a6], [1.45, 0.35, 0.25, 0x9aa08a],
-  ]) {
-    plane(bw, bh, mat(color, { roughness: 0.95 }), -3.478, by, 0.1 + (Math.random() - 0.5) * 0.5, [0, Math.PI / 2, 0])
+  // 观测图（可读排版）
+  plane(0.42, 0.32, mat(0xeee6cc, { roughness: 0.95, map: chartTexture() }), -3.478, 1.86, -0.15, [0, Math.PI / 2, 0])
+  plane(0.2, 0.27, paperMat, -3.478, 1.6, 0.28, [0, Math.PI / 2, 0])
+  // 挂历（1998 年 8 月）
+  plane(0.36, 0.54, mat(0xf0e8d2, { roughness: 0.95, map: calendarTexture() }), 3.478, 1.66, -0.3, [0, -Math.PI / 2, 0])
+  // 墙上时钟（显示真实时间，秒针持续走动）
+  const clockGroup = new THREE.Group()
+  clockGroup.position.set(-1.5, 2.28, 1.66)
+  const clockRim = new THREE.Mesh(track(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 24)), mat(0x2a2620, { roughness: 0.5, metalness: 0.2 }))
+  clockRim.rotation.x = Math.PI / 2
+  clockGroup.add(clockRim)
+  const clockFace = new THREE.Mesh(track(new THREE.CircleGeometry(0.15, 24)), mat(0xe8e2cc, { roughness: 0.85, map: clockTexture() }))
+  clockFace.position.z = -0.028
+  clockFace.rotation.y = Math.PI
+  clockGroup.add(clockFace)
+  const handMat = mat(0x2a2620, { roughness: 0.6 })
+  const secondMat = mat(0x8e2f2a, { roughness: 0.6 })
+  function makeHand(length, width, material, z) {
+    const geo = track(new THREE.BoxGeometry(width, length, 0.006))
+    geo.translate(0, length / 2 - 0.02, 0)
+    const hand = new THREE.Mesh(geo, material)
+    hand.position.z = z
+    clockGroup.add(hand)
+    return hand
   }
-  plane(0.34, 0.12, mat(0x8e2f2a, { roughness: 0.9 }), 3.478, 1.82, -0.3, [0, -Math.PI / 2, 0])
-  plane(0.34, 0.38, paperMat, 3.478, 1.57, -0.3, [0, -Math.PI / 2, 0])
+  const hourHand = makeHand(0.085, 0.018, handMat, -0.034)
+  const minuteHand = makeHand(0.125, 0.012, handMat, -0.03)
+  const secondHand = makeHand(0.135, 0.006, secondMat, -0.026)
+  group.add(clockGroup)
 
   // 门与门后红伞
   const door = box(0.05, 2.05, 0.92, darkWood, 3.45, 1.025, 0.9)
@@ -277,6 +322,16 @@ export function buildStation(scene, quality) {
     }
   }
 
+  function stepClock() {
+    const now = new Date()
+    const s = now.getSeconds() + now.getMilliseconds() / 1000
+    const m = now.getMinutes() + s / 60
+    const h = now.getHours() % 12 + m / 60
+    secondHand.rotation.z = -(s / 60) * Math.PI * 2
+    minuteHand.rotation.z = -(m / 60) * Math.PI * 2
+    hourHand.rotation.z = -(h / 12) * Math.PI * 2
+  }
+
   return {
     group,
     colliders,
@@ -301,6 +356,7 @@ export function buildStation(scene, quality) {
     },
     update(dt) {
       stepTweens(dt)
+      stepClock()
     },
     dispose() {
       scene.remove(group)
