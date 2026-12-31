@@ -697,6 +697,13 @@ export function buildStation(scene, quality, camera) {
       bulbMat.emissiveIntensity = on ? 1.6 : 0.06
       shadeMat.emissiveIntensity = on ? 0.35 : 0.03
     },
+    // 演出用：按比例调台灯亮度（1 = 正常）
+    setLampLevel(level) {
+      if (!state.lampOn) return
+      lampLight.intensity = 6 * level
+      bulbMat.emissiveIntensity = 1.6 * level
+      shadeMat.emissiveIntensity = 0.35 * level
+    },
     setDrawer(open) {
       state.drawerOpen = open
       const from = drawerGroup.position.z

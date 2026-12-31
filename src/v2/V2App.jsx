@@ -10,6 +10,8 @@ export default function V2App() {
   const engineRef = useRef(null)
   const worldRef = useRef(null)
   const captionTimer = useRef(0)
+  const veilRef = useRef(null)
+  const pendingSkip = useRef(false)
   const [mode, setMode] = useState('menu')
   const [settings, setSettings] = useState(() => loadSettings())
   const [prompt, setPrompt] = useState(null)
@@ -74,10 +76,25 @@ export default function V2App() {
           setMode('explore')
           if (!isTouch) worldRef.current?.requestLock()
         },
+        onVeil: alpha => {
+          if (veilRef.current) veilRef.current.style.opacity = String(alpha)
+        },
+        onIntroDone: () => {
+          setMode('explore')
+          if (!isTouch) worldRef.current?.requestLock()
+        },
         onUnlock: () => setMode(m => (m === 'explore' && !isTouch ? 'paused' : m)),
       })
       worldRef.current = world
       window.__v2World = world
+      if (mode === 'intro') {
+        world.startIntro()
+        // 世界加载期间就点了跳过：立即执行
+        if (pendingSkip.current) {
+          pendingSkip.current = false
+          world.skipIntro()
+        }
+      }
     })()
     return () => {
       cancelled = true
@@ -114,9 +131,13 @@ export default function V2App() {
     return () => window.removeEventListener('blur', suspend)
   }, [])
 
-  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回。
+  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回；开场时 Esc/空格跳过。
   useEffect(() => {
     const onKey = event => {
+      if (mode === 'intro' && (event.code === 'Escape' || event.code === 'Space')) {
+        skipIntro()
+        return
+      }
       if (event.code === 'Escape') {
         if (glError) return
         if (mode === 'inspect') {
@@ -134,6 +155,11 @@ export default function V2App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  const skipIntro = () => {
+    if (worldRef.current) worldRef.current.skipIntro()
+    else pendingSkip.current = true
+  }
 
   const resume = () => {
     setMode('explore')
@@ -184,6 +210,16 @@ export default function V2App() {
             <a className="v2-back" href="./index.html">返回 1.0 档案版</a>
           </div>
         </div>
+      )}
+
+      {mode === 'intro' && !glError && (
+        <>
+          <div ref={veilRef} className="v2-intro-veil" style={{ opacity: 1 }} aria-hidden="true" />
+          <button type="button" className="v2-skip-intro" onClick={skipIntro}>
+            跳过开场 ›
+          </button>
+          <p className="v2-intro-tip">雨夜 · 旧气象站</p>
+        </>
       )}
 
       {started && !glError && mode === 'explore' && (
@@ -290,7 +326,7 @@ export default function V2App() {
               2022 年 8 月 16 日深夜，旧气象站拆除前夜。
               窗外暴雨倾盆，而档案里的这一天，降水量为零。
             </p>
-            <button type="button" className="v2-primary" onClick={() => setMode('explore')}>
+            <button type="button" className="v2-primary" onClick={() => setMode('intro')}>
               进入旧气象站
             </button>
             <div className="v2-setting">

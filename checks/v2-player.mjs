@@ -84,11 +84,18 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   await page.goto(url)
   await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
+  await page.getByRole('button', { name: /跳过开场/ }).click()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
 
-  // 点击画面锁定鼠标
-  await page.mouse.click(CX, CY)
-  await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
+  // 跳过开场后站在电话前：若尚未锁定则点击画面锁定（跳过按钮本身就是一次手势，通常会直接锁定）
+  if (!(await page.evaluate(() => !!document.pointerLockElement))) {
+    await page.mouse.click(CX, CY)
+    await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
+  }
+  // 转身 180° 面向房间
+  await look(page, Math.PI / SENS, 0)
+  await page.waitForTimeout(150)
 
   // 前进与转向
   const rot0 = await pose(page)
@@ -146,6 +153,8 @@ try {
     await page.getByRole('button', { name: '返回主菜单' }).click()
     await page.waitForFunction(() => !window.__v2World, null, { timeout: 5000 })
     await page.getByRole('button', { name: /进入旧气象站/ }).click()
+    await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
+    await page.getByRole('button', { name: /跳过开场/ }).click()
     await page.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
   }
   assert.deepEqual(errors, [], `真实流程页面报错: ${errors.join('; ')}`)
@@ -157,8 +166,11 @@ try {
   qpage.on('pageerror', e => qerrors.push(e.message))
   await qpage.goto(url)
   await qpage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await qpage.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
+  await qpage.getByRole('button', { name: /跳过开场/ }).click()
   await qpage.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
   await qpage.keyboard.press('Escape')
+  await qpage.getByText('调查暂停').waitFor({ timeout: 5000 })
   const expect = [['高', 2000, true], ['低', 600, false], ['中', 1200, true]]
   for (const [label, rainCount, shadows] of expect) {
     await qpage.getByRole('button', { name: /^[低中高]$/ }).click()
@@ -213,25 +225,27 @@ try {
   touchPage.on('pageerror', e => terrors.push(e.message))
   await touchPage.goto(url)
   await touchPage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await touchPage.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
+  await touchPage.getByRole('button', { name: /跳过开场/ }).click()
   await touchPage.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
   assert.ok(await touchPage.evaluate(() => !!document.querySelector('.v2-crosshair-touch')), '移动端应有可见准星')
 
-  // 左半屏摇杆前进
+  // 左半屏摇杆后退（跳过开场后站在电话前，背后是开阔地）
   const t0 = await pose(touchPage)
   await touchPage.evaluate(() => {
     const canvas = document.querySelector('.v2-canvas')
     const touch = (x, y) => new Touch({ identifier: 1, target: canvas, clientX: x, clientY: y })
-    canvas.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(85, 700)], changedTouches: [touch(85, 700)], bubbles: true }))
-    canvas.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(85, 620)], changedTouches: [touch(85, 620)], bubbles: true }))
+    canvas.dispatchEvent(new TouchEvent('touchstart', { touches: [touch(85, 620)], changedTouches: [touch(85, 620)], bubbles: true }))
+    canvas.dispatchEvent(new TouchEvent('touchmove', { touches: [touch(85, 710)], changedTouches: [touch(85, 710)], bubbles: true }))
   })
   await touchPage.waitForTimeout(500)
   await touchPage.evaluate(() => {
     const canvas = document.querySelector('.v2-canvas')
     const touch = (x, y) => new Touch({ identifier: 1, target: canvas, clientX: x, clientY: y })
-    canvas.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [touch(85, 620)], bubbles: true }))
+    canvas.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [touch(85, 710)], bubbles: true }))
   })
   const t1 = await pose(touchPage)
-  assert.ok(t1.z < t0.z - 0.15, `触屏摇杆应前进: ${t0.z} -> ${t1.z}`)
+  assert.ok(t1.z > t0.z + 0.15, `触屏摇杆应移动: ${t0.z} -> ${t1.z}`)
 
   // 右半屏滑动观察
   const r0 = await pose(touchPage)

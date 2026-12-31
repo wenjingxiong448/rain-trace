@@ -125,6 +125,19 @@ export class FirstPersonControls {
     try { this.canvas.requestPointerLock() } catch { /* 无指针锁定环境时忽略 */ }
   }
 
+  // 演出结束时把玩家放到指定站位与朝向（位置会被夹在房间边界内）。
+  place(position, lookAt) {
+    const dirX = lookAt.x - position.x
+    const dirY = lookAt.y - position.y
+    const dirZ = lookAt.z - position.z
+    this.yaw = Math.atan2(-dirX, -dirZ)
+    this.pitch = Math.max(-1.35, Math.min(1.35, Math.atan2(dirY, Math.hypot(dirX, dirZ))))
+    const safe = clampToBounds(position.x, position.z)
+    this.camera.position.set(safe.x, EYE_HEIGHT, safe.z)
+    this.bobT = 0
+    this.camera.rotation.set(this.pitch, this.yaw, 0)
+  }
+
   setPaused(paused) {
     this.paused = paused
     if (paused) {

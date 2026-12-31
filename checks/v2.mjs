@@ -16,7 +16,16 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'v2.html')
 
   await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  // 开场演出：黑幕与跳过按钮出现，渲染在跑；跳过应落到电话前的合法站位
+  await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
+  await page.waitForFunction(() => window.__v2Stats?.frames > 10, null, { timeout: 15000 })
+  await page.getByRole('button', { name: /跳过开场/ }).click()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
+  const land = await page.evaluate(() => window.__v2World.getPos())
+  assert.ok(land.x >= -3.12 && land.x <= 3.12 && land.z >= -1.32 && land.z <= 1.32, `跳过后站位越界: ${JSON.stringify(land)}`)
+  await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
+  // 回到初始出生点朝向，继续后续漫游测试
+  await page.evaluate(() => window.__v2World.debugTeleport(0.4, 1.2, 0, 0))
 
   // 雨幕必须动起来
   const rainMoved = await page.evaluate(async () => {

@@ -5,6 +5,7 @@ import { SoundScape } from './audio.js'
 import { FirstPersonControls } from './controls.js'
 import { InteractionSystem } from './interact.js'
 import { InspectSystem } from './inspect.js'
+import { IntroCinematic } from './intro.js'
 
 // 世界入口：场景、雨幕、音效、控制、交互与实物检查的组装层。
 export function createWorld(engine, settings, handlers) {
@@ -36,12 +37,25 @@ export function createWorld(engine, settings, handlers) {
     onPrompt: handlers.onPrompt,
   })
   const inspect = new InspectSystem({ camera: engine.camera, canvas: engine.canvas })
+  const intro = new IntroCinematic({
+    camera: engine.camera,
+    controls,
+    audio,
+    station,
+    onVeil: handlers.onVeil,
+    onDone: () => {
+      controls.setPaused(false)
+      interact.setPaused(false)
+      handlers.onIntroDone?.()
+    },
+  })
   audio.start()
   engine.updatables.push(
     rain.update.bind(rain),
     dt => station.update(dt, { flash: rain.flashLevel || 0, motion: ref.current.motion }),
     controls.update.bind(controls),
     interact.update.bind(interact),
+    intro.update.bind(intro),
   )
 
   const startInspect = (mesh, title) => {
@@ -124,6 +138,14 @@ export function createWorld(engine, settings, handlers) {
     perform() {
       interact.perform()
     },
+    startIntro() {
+      controls.setPaused(true)
+      interact.setPaused(true)
+      intro.start()
+    },
+    skipIntro() {
+      intro.skip()
+    },
     endInspect,
     setSettings(next) {
       ref.current = next
@@ -136,6 +158,7 @@ export function createWorld(engine, settings, handlers) {
     },
     dispose() {
       engine.updatables.length = 0
+      intro.stop()
       inspect.dispose()
       controls.dispose()
       rain.dispose()
@@ -151,6 +174,12 @@ export function createWorld(engine, settings, handlers) {
       audioRef: audio,
       stationRef: station,
       inspectRef: inspect,
+      introRef: intro,
+      controlsRef: controls,
+      debugSeekIntro(t) {
+        intro.apply(t)
+        intro.time = t
+      },
       debugTeleport(x, z, yaw = 0, pitch = 0) {
         engine.camera.position.set(x, 1.62, z)
         controls.yaw = yaw

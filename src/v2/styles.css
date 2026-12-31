@@ -260,6 +260,43 @@
   text-decoration: none;
 }
 
+/* ---------- 开场演出 ---------- */
+
+.v2-intro-veil {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+.v2-skip-intro {
+  position: absolute;
+  right: 20px;
+  top: 18px;
+  z-index: 2;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 242, 223, 0.28);
+  background: rgba(8, 15, 17, 0.5);
+  color: rgba(245, 242, 223, 0.85);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.v2-skip-intro:active { transform: scale(0.96); }
+
+.v2-intro-tip {
+  position: absolute;
+  left: 24px;
+  bottom: 20px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: rgba(245, 242, 223, 0.42);
+  pointer-events: none;
+}
+
 /* ---------- 检查模式 ---------- */
 
 .v2-inspect-vignette {
