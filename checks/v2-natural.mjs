@@ -17,7 +17,7 @@ try {
   page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') warnings.push(m.text()) })
   await page.goto(url)
   await page.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
-  await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  await page.getByRole('button', { name: '新调查' }).click()
   await page.waitForFunction(() => window.__v2World?.introRef?.active === true, null, { timeout: 15000 })
   const started = Date.now()
   // 中途抽样：开场仍在进行且镜头在移动

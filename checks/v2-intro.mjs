@@ -57,7 +57,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   await page.goto(url)
-  await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  await page.getByRole('button', { name: '新调查' }).click()
   await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await page.waitForFunction(() => window.__v2World?.introRef?.active === true, null, { timeout: 15000 })
 
@@ -117,7 +117,7 @@ try {
   await rpage.goto(url)
   await rpage.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
   await rpage.evaluate(() => window.__v2World.setSettings({ quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'reduced' }))
-  await rpage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await rpage.getByRole('button', { name: '新调查' }).click()
   await rpage.waitForFunction(() => window.__v2World?.introRef?.active === true, null, { timeout: 15000 })
   const rdata = await sampleIntro(rpage)
   const rAnalyze = analyze(rdata)

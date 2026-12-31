@@ -3,7 +3,7 @@ import { makeBox } from '../engine/collision.js'
 import {
   wallTexture, skirtTexture, woodTexture, floorTexture, metalTexture,
   calendarTexture, clockTexture, chartTexture, documentTexture,
-  enamelTexture, dialTexture, labelTexture, reportBackTexture, noteTexture, softDotTexture,
+  enamelTexture, dialTexture, labelTexture, reportBackTexture, noteTexture, softDotTexture, calendar2022Texture,
 } from './textures.js'
 
 // 旧气象站办公室：程序化几何 + 怀旧配色（方案 §7）。
@@ -515,7 +515,7 @@ export function buildStation(scene, quality, camera) {
   plane(0.42, 0.32, mat(0xeee6cc, { roughness: 0.95, map: chartTexture() }), -3.478, 1.86, -0.15, [0, Math.PI / 2, 0])
   plane(0.2, 0.27, paperMat, -3.478, 1.6, 0.28, [0, Math.PI / 2, 0])
   // 挂历（1998 年 8 月）
-  plane(0.36, 0.54, mat(0xf0e8d2, { roughness: 0.95, map: calendarTexture() }), 3.478, 1.66, -0.3, [0, -Math.PI / 2, 0])
+  plane(0.36, 0.54, mat(0xf0e8d2, { roughness: 0.95, map: calendar2022Texture() }), 3.478, 1.66, -0.3, [0, -Math.PI / 2, 0])
   // 墙上时钟（显示真实时间，秒针持续走动）
   const clockGroup = new THREE.Group()
   clockGroup.position.set(-1.5, 2.28, 1.66)
@@ -651,11 +651,10 @@ export function buildStation(scene, quality, camera) {
   }
 
   function stepClock() {
-    const now = new Date()
-    const s = now.getSeconds() + now.getMilliseconds() / 1000
-    const m = now.getMinutes() + s / 60
-    const h = now.getHours() % 12 + m / 60
-    secondHand.rotation.z = (s / 60) * Math.PI * 2
+    // 挂钟以故事时间为准（2022-08-16 21:07），不读取玩家电脑当前时分
+    const m = 7
+    const h = 9 + 7 / 60
+    secondHand.rotation.z = 0
     minuteHand.rotation.z = (m / 60) * Math.PI * 2
     hourHand.rotation.z = (h / 12) * Math.PI * 2
   }
@@ -699,7 +698,7 @@ export function buildStation(scene, quality, camera) {
     occluders,
     pickables,
     state,
-    objects: { report, notePaper, handset, handsetBar },
+    objects: { report, notePaper, handset, handsetBar, drawerGroup },
     lights: { lampLight, bulbMat, dialMat, moon, lightning, streetGlow, tubeLight, tubeMat },
     setLamp(on) {
       state.lampOn = on

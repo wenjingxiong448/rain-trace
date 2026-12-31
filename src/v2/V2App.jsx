@@ -1,54 +1,44 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Engine } from './engine/world.js'
 import { loadSettings, saveSettings, QUALITY, QUALITY_ORDER } from './engine/quality.js'
+import { loadSave, clearSave } from './prologue/store.js'
+import { BoardPanel, TunerPanel, NotebookPanel, EndingPanel } from './ui/Panels.jsx'
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window)
 
-// 设置行：主菜单设置界面与暂停面板共用
 function SettingsRows({ settings, onChange }) {
   const qualityIndex = QUALITY_ORDER.indexOf(settings.quality)
   return (
     <>
       <div className="v2-setting">
         <label>画质</label>
-        <button
-          type="button"
-          onClick={() => onChange({ quality: QUALITY_ORDER[(qualityIndex + 1) % QUALITY_ORDER.length] })}
-        >{QUALITY[settings.quality].label}</button>
+        <button type="button" onClick={() => onChange({ quality: QUALITY_ORDER[(qualityIndex + 1) % QUALITY_ORDER.length] })}>{QUALITY[settings.quality].label}</button>
       </div>
       <div className="v2-setting">
         <label>镜头速度</label>
-        <input
-          type="range" min="0.4" max="2" step="0.1" value={settings.sensitivity}
-          onChange={event => onChange({ sensitivity: Number(event.target.value) })}
-        />
+        <input type="range" min="0.4" max="2" step="0.1" value={settings.sensitivity} onChange={e => onChange({ sensitivity: Number(e.target.value) })} />
       </div>
       <div className="v2-setting">
         <label>音量</label>
-        <input
-          type="range" min="0" max="1" step="0.05" value={settings.volume}
-          onChange={event => onChange({ volume: Number(event.target.value) })}
-        />
+        <input type="range" min="0" max="1" step="0.05" value={settings.volume} onChange={e => onChange({ volume: Number(e.target.value) })} />
       </div>
       <div className="v2-setting">
         <label>闪电</label>
-        <button
-          type="button"
-          onClick={() => onChange({ lightning: !settings.lightning })}
-        >{settings.lightning ? '开' : '关'}</button>
+        <button type="button" onClick={() => onChange({ lightning: !settings.lightning })}>{settings.lightning ? '开' : '关'}</button>
       </div>
       <div className="v2-setting">
         <label>动态效果</label>
-        <button
-          type="button"
-          onClick={() => onChange({ motion: settings.motion === 'full' ? 'reduced' : 'full' })}
-        >{settings.motion === 'full' ? '标准' : '减弱'}</button>
+        <button type="button" onClick={() => onChange({ motion: settings.motion === 'full' ? 'reduced' : 'full' })}>{settings.motion === 'full' ? '标准' : '减弱'}</button>
+      </div>
+      <div className="v2-setting">
+        <label>视力辅助</label>
+        <button type="button" onClick={() => onChange({ assist: !settings.assist })}>{settings.assist ? '开' : '关'}</button>
       </div>
     </>
   )
 }
 
-// 模式状态机：menu（主菜单/动态3D背景）→ intro（开场演出）→ explore（探索）→ inspect（查看物品）→ paused（暂停）。
+// 模式状态机：menu → intro → explore → inspect → paused；panel（分配板/调谐/手记）、reconstruct（照片转场）、ending。
 export default function V2App() {
   const canvasRef = useRef(null)
   const engineRef = useRef(null)
@@ -68,6 +58,11 @@ export default function V2App() {
   const [caption, setCaption] = useState(null)
   const [note, setNote] = useState(null)
   const [inspect, setInspect] = useState(null)
+  const [panel, setPanel] = useState(null)
+  const [prologue, setPrologue] = useState(null)
+  const [reconPhase, setReconPhase] = useState(null)
+  const [saveInfo, setSaveInfo] = useState({ exists: false, source: 'empty', state: null, checked: false })
+  const [confirmNew, setConfirmNew] = useState(false)
   const [locked, setLocked] = useState(false)
   const [glError, setGlError] = useState(false)
 
@@ -91,29 +86,33 @@ export default function V2App() {
     setCaption(text)
     clearTimeout(captionTimer.current)
     captionDeadline.current = performance.now() + 4200
-    captionTimer.current = setTimeout(() => {
-      captionTimer.current = 0
-      setCaption(null)
-    }, 4200)
+    captionTimer.current = setTimeout(() => { captionTimer.current = 0; setCaption(null) }, 4200)
   }, [])
 
-  // 暂停入口：记录暂停前的模式，恢复时回到原状态与原时刻。
   const pauseGame = useCallback(() => {
     setMode(m => {
-      if (m === 'explore' || m === 'intro' || m === 'inspect') {
-        resumeModeRef.current = m
-        return 'paused'
-      }
-      return m
+      if (m === 'menu' || m === 'paused') return m
+      resumeModeRef.current = m
+      return 'paused'
     })
   }, [])
 
-  // 按模式把状态应用到世界；世界异步创建完成与模式切换时都会调用。
+  // 首次挂载：读取独立存档（IndexedDB）
+  useEffect(() => {
+    let cancelled = false
+    loadSave().then(res => {
+      if (cancelled) return
+      setSaveInfo({ exists: !!res.state, source: res.source, state: res.state, checked: true, error: res.error })
+    })
+    return () => { cancelled = true }
+  }, [])
+
   const applyMode = useCallback(m => {
     const engine = engineRef.current
     const world = worldRef.current
     if (!engine || !world) return
     engine.setPaused(m === 'paused' || glErrorRef.current)
+    world.setExploring?.(m === 'explore')
     if (m === 'menu') {
       world.setPaused(true, { suspendAudio: true })
       world.setMenuBackdrop(true)
@@ -125,15 +124,14 @@ export default function V2App() {
       world.startIntro()
     } else if (m === 'explore') {
       world.setPaused(false, { suspendAudio: false })
-    } else if (m === 'inspect') {
+    } else if (m === 'inspect' || m === 'panel' || m === 'reconstruct') {
       world.setPaused(true, { suspendAudio: false })
-    } else if (m === 'paused') {
+    } else if (m === 'paused' || m === 'ending') {
       world.setPaused(true, { suspendAudio: true })
     }
     if (m !== 'explore') document.exitPointerLock?.()
   }, [])
 
-  // 世界生命周期：挂载即创建（主菜单背景为动态 3D 办公室），返回主菜单时销毁重建。
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -154,21 +152,25 @@ export default function V2App() {
       world = createWorld(engine, settingsRef.current, {
         onPrompt: setPrompt,
         onCaption: showCaption,
-        onNote: content => {
-          setNote(content)
-          setMode('inspect')
+        onPrologue: snap => setPrologue(snap),
+        onSaveError: msg => showCaption(`存档写入失败：${msg}。本次进度可能无法保留。`),
+        onPanel: ({ type }) => {
+          setPanel(type)
+          setMode('panel')
           document.exitPointerLock?.()
         },
-        onInspect: ({ title }) => {
-          setInspect({ title })
-          setMode('inspect')
-          document.exitPointerLock?.()
-        },
+        onNote: content => { setNote(content); setMode('inspect'); document.exitPointerLock?.() },
+        onInspect: ({ title }) => { setInspect({ title }); setMode('inspect'); document.exitPointerLock?.() },
         onInspectEnd: () => {
           setInspect(null)
-          setMode('explore')
-          if (!isTouch) worldRef.current?.requestLock()
+          if (modeRef.current === 'inspect') {
+            setMode('explore')
+            if (!isTouch) worldRef.current?.requestLock()
+          }
         },
+        onReconstructStart: () => { setMode('reconstruct'); document.exitPointerLock?.() },
+        onReconstructPhase: phase => setReconPhase(phase),
+        onReconstructDone: () => setMode('ending'),
         onVeil: alpha => {
           lastVeil.current = alpha
           if (veilRef.current) veilRef.current.style.opacity = String(alpha)
@@ -198,11 +200,9 @@ export default function V2App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gen, applyMode, showCaption])
 
-  useEffect(() => {
-    applyMode(mode)
-  }, [mode, glError, gen, applyMode])
+  useEffect(() => { applyMode(mode) }, [mode, glError, gen, applyMode])
 
-  // 字幕计时随暂停冻结：暂停时记下剩余时间，恢复后按剩余时间继续。
+  // 字幕计时随暂停冻结
   useEffect(() => {
     if (mode === 'paused') {
       if (captionTimer.current) {
@@ -214,10 +214,7 @@ export default function V2App() {
       const remain = captionRemain.current
       captionRemain.current = 0
       captionDeadline.current = performance.now() + remain
-      captionTimer.current = setTimeout(() => {
-        captionTimer.current = 0
-        setCaption(null)
-      }, remain)
+      captionTimer.current = setTimeout(() => { captionTimer.current = 0; setCaption(null) }, remain)
     }
   }, [mode])
 
@@ -227,7 +224,7 @@ export default function V2App() {
     return () => document.removeEventListener('pointerlockchange', onChange)
   }, [])
 
-  // 失焦或切换标签时，探索/片头/检查一律暂停到原状态。
+  // 失焦或切换标签：探索/片头/检查/面板/演出/结尾一律暂停到原状态
   useEffect(() => {
     const suspend = () => pauseGame()
     window.addEventListener('blur', suspend)
@@ -256,48 +253,117 @@ export default function V2App() {
     if (!isTouch) worldRef.current?.requestLock()
   }, [])
 
-  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回；
-  // 开场时 Esc 暂停、空格跳过（暂停与跳过互不冲突）。
+  const closePanel = useCallback(() => {
+    if (panel === 'tuner') worldRef.current?.prologue?.setTunerOpen(false)
+    setPanel(null)
+    setMode('explore')
+    if (!isTouch) worldRef.current?.requestLock()
+  }, [panel])
+
+  const openNotebook = useCallback(() => {
+    setPanel('notebook')
+    setMode('panel')
+    document.exitPointerLock?.()
+  }, [])
+
+  const skipReconstruct = useCallback(() => {
+    worldRef.current?.endReconstruct()
+    worldRef.current?.prologue?.markEndingSeen()
+    setReconPhase(null)
+    setMode('ending')
+  }, [])
+
+  // 键盘：Esc 优先关闭查看界面 / 暂停 / 恢复；E 交互或执行检查动作；N 手记；空格跳过开场或转场
   useEffect(() => {
     const onKey = event => {
-      if (mode === 'intro' && event.code === 'Space') {
-        skipIntro()
-        return
-      }
+      if (mode === 'intro' && event.code === 'Space') { skipIntro(); return }
+      if (mode === 'reconstruct' && (event.code === 'Space' || event.code === 'Escape')) { skipReconstruct(); return }
+      if (event.code === 'KeyN' && mode === 'explore') { openNotebook(); return }
       if (event.code === 'Escape') {
         if (glError) return
         if (mode === 'inspect') {
           if (inspect) worldRef.current?.endInspect()
           else closeNote()
-        } else if (mode === 'explore' || mode === 'intro') pauseGame()
+        } else if (mode === 'panel') closePanel()
+        else if (mode === 'explore' || mode === 'intro') pauseGame()
         else if (mode === 'paused') resume()
       }
-      if (event.code === 'KeyE') {
-        if (event.repeat) return
-        if (mode === 'inspect' && inspect) worldRef.current?.endInspect()
-        else if (mode === 'explore' && prompt) worldRef.current?.perform()
+      if (event.code === 'KeyE' && !event.repeat) {
+        if (mode === 'inspect' && inspect) {
+          if (prologue?.inspectAction) worldRef.current?.prologue.runInspectAction()
+          else worldRef.current?.endInspect()
+        } else if (mode === 'explore' && prompt) worldRef.current?.perform()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const backToMenu = () => {
+  const backToMenu = async () => {
     document.exitPointerLock?.()
+    if (worldRef.current?.prologue) await worldRef.current.prologue.save()
+    const res = await loadSave()
+    setSaveInfo({ exists: !!res.state, source: res.source, state: res.state, checked: true, error: res.error })
     setMode('menu')
     setMenuView('title')
     setNote(null)
     setInspect(null)
+    setPanel(null)
     setPrompt(null)
     setCaption(null)
+    setPrologue(null)
+    setReconPhase(null)
     setGen(g => g + 1)
   }
 
-  const retryGl = () => window.location.reload()
+  const startNew = async () => {
+    setConfirmNew(false)
+    await clearSave()
+    worldRef.current?.prologue?.reset()
+    setMode('intro')
+  }
 
-  const perform = () => {
-    worldRef.current?.perform()
-    navigator.vibrate?.(15)
+  const continueGame = () => {
+    const saved = saveInfo.state
+    if (!saved) return
+    worldRef.current?.prologue?.restore(saved)
+    setMode('explore')
+    if (!isTouch) worldRef.current?.requestLock()
+  }
+
+  const retryGl = () => window.location.reload()
+  const perform = () => { worldRef.current?.perform(); navigator.vibrate?.(15) }
+
+  const onReplay = type => {
+    const w = worldRef.current
+    if (!w) return
+    if (type === 'call') {
+      closePanel()
+      showCaption('（重听来电）')
+      for (const [at, text] of [[300, '请问……十九年前的气象记录，你们还留着吗？'], [3400, '二〇〇三年，八月十七号。'], [5800, '我想知道，那天到底有没有下雨。']]) {
+        setTimeout(() => showCaption(text), at)
+      }
+      w.prologue?.state && w.prologue.replayCallAudio?.()
+    } else if (type === 'broadcast') {
+      setPanel('tuner')
+      setMode('panel')
+      w.prologue?.setTunerOpen(true)
+      w.prologue?.replayBroadcast()
+    } else if (type === 'intro') {
+      closePanel()
+      w.prologue?.markIntroSeen()
+      setMode('intro')
+    } else if (type === 'reconstruct') {
+      closePanel()
+      w.replayReconstruct()
+    }
+  }
+
+  const canReplay = {
+    call: !!prologue?.facts?.callCompleted,
+    broadcast: !!prologue?.facts?.broadcastHeard,
+    intro: true,
+    reconstruct: !!prologue?.facts?.transitionDone,
   }
 
   return (
@@ -312,10 +378,7 @@ export default function V2App() {
         <div className="v2-overlay">
           <div className="v2-panel">
             <h2>画面暂时无法启动</h2>
-            <p className="v2-desc">
-              你的浏览器暂不支持 WebGL 3D 画面，或图形服务刚刚中断。
-              可以尝试重试，或返回 1.0 档案版继续调查。
-            </p>
+            <p className="v2-desc">你的浏览器暂不支持 WebGL 3D 画面，或图形服务刚刚中断。可以尝试重试，或返回 1.0 档案版继续调查。</p>
             <button type="button" className="v2-primary" onClick={retryGl}>重试</button>
             <a className="v2-back" href="./index.html">返回 1.0 档案版</a>
           </div>
@@ -342,21 +405,14 @@ export default function V2App() {
               <span>{prompt}</span>
             </div>
           )}
-          {!!prompt && isTouch && (
-            <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>
-          )}
-          {isTouch && (
-            <button type="button" className="v2-pause-btn" onClick={() => pauseGame()}>暂停</button>
-          )}
-          {!isTouch && !locked && !glError && (
-            <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
-          )}
+          {!!prompt && isTouch && <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>}
+          <button type="button" className="v2-notebook-btn" onClick={openNotebook}>手记</button>
+          {isTouch && <button type="button" className="v2-pause-btn" onClick={() => pauseGame()}>暂停</button>}
+          {!isTouch && !locked && !glError && <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>}
         </>
       )}
 
-      {(mode === 'explore' || mode === 'paused') && !!caption && (
-        <div className="v2-caption">{caption}</div>
-      )}
+      {(mode === 'explore' || mode === 'paused') && !!caption && <div className="v2-caption">{caption}</div>}
 
       {mode === 'inspect' && inspect && (
         <>
@@ -365,18 +421,69 @@ export default function V2App() {
             <span className="v2-inspect-title">{inspect.title}</span>
             <span className="v2-inspect-hint">{isTouch ? '单指旋转 · 放回' : '拖动旋转 · 滚轮缩放 · Esc 放回'}</span>
           </div>
+          {prologue?.inspectAction && (
+            <button type="button" className="v2-inspect-action" onClick={() => worldRef.current?.prologue.runInspectAction()}>
+              {prologue.inspectAction.label}
+            </button>
+          )}
           <button type="button" className="v2-inspect-back" onClick={() => worldRef.current?.endInspect()}>放回原处</button>
         </>
       )}
 
       {mode === 'inspect' && note && (
         <div className="v2-note-mask" onClick={closeNote}>
-          <div className="v2-note" onClick={event => event.stopPropagation()}>
+          <div className="v2-note" onClick={e => e.stopPropagation()}>
             <h3>{note.title}</h3>
             {note.body.map(line => <p key={line}>{line}</p>)}
             <button type="button" onClick={closeNote}>放回原处</button>
           </div>
         </div>
+      )}
+
+      {mode === 'panel' && panel && (
+        <div className="v2-panel-mask">
+          {panel === 'board' && (
+            <BoardPanel snap={prologue} onPlace={(id, slot) => worldRef.current?.prologue.setClip(id, slot)} onClose={closePanel} />
+          )}
+          {panel === 'tuner' && (
+            <TunerPanel
+              snap={prologue}
+              onKnob={k => worldRef.current?.prologue.setKnob(k)}
+              onReplay={() => worldRef.current?.prologue.replayBroadcast()}
+              onClose={closePanel}
+            />
+          )}
+          {panel === 'notebook' && (
+            <NotebookPanel
+              snap={prologue}
+              onHint={() => worldRef.current?.prologue.cycleHint()}
+              onReplay={onReplay}
+              onClose={closePanel}
+              canReplay={canReplay}
+            />
+          )}
+        </div>
+      )}
+
+      {mode === 'reconstruct' && (
+        <div className="v2-recon-overlay">
+          {reconPhase === 'recon' && <div className="v2-recon-tag">证据重构 · 地点待核</div>}
+          {reconPhase === 'chapter' && (
+            <div className="v2-recon-chapter">
+              <span>第一章</span>
+              <strong>桥洞没有积水</strong>
+            </div>
+          )}
+          <button type="button" className="v2-skip-intro v2-recon-skip" onClick={skipReconstruct}>跳过 ›</button>
+        </div>
+      )}
+
+      {mode === 'ending' && (
+        <EndingPanel
+          onReturn={() => { worldRef.current?.endReconstruct(); setMode('explore'); if (!isTouch) worldRef.current?.requestLock() }}
+          onReplay={() => worldRef.current?.replayReconstruct()}
+          onMenu={backToMenu}
+        />
       )}
 
       {mode === 'paused' && (
@@ -404,14 +511,30 @@ export default function V2App() {
               案发时间：2003 年 8 月 17 日
             </p>
             <div className="v2-title-actions">
-              <button type="button" className="v2-enter" onClick={() => setMode('intro')}>
-                进入旧气象站
+              {saveInfo.exists && (
+                <button type="button" className="v2-enter" onClick={continueGame}>继续调查</button>
+              )}
+              <button type="button" className={saveInfo.exists ? 'v2-link' : 'v2-enter'} onClick={() => (saveInfo.exists ? setConfirmNew(true) : startNew())}>
+                新调查
               </button>
-              <button type="button" className="v2-link" onClick={() => setMenuView(v => (v === 'settings' ? 'title' : 'settings'))}>
-                设置
-              </button>
+              <button type="button" className="v2-link" onClick={() => setMenuView(v => (v === 'settings' ? 'title' : 'settings'))}>设置</button>
               <a className="v2-link v2-link-dim" href="./index.html">1.0 档案版</a>
             </div>
+            {saveInfo.checked && saveInfo.source === 'corrupt' && (
+              <p className="v2-save-warn">上次的存档已损坏，无法读取。可以重新开始调查。</p>
+            )}
+            {saveInfo.checked && saveInfo.source === 'unavailable' && (
+              <p className="v2-save-warn">当前浏览器无法使用本地存档，本次调查进度可能无法保存。</p>
+            )}
+            {confirmNew && (
+              <div className="v2-confirm">
+                <p>开始新调查会覆盖现有进度，确定吗？</p>
+                <div className="v2-confirm-actions">
+                  <button type="button" className="v2-primary" onClick={startNew}>确认覆盖并开始</button>
+                  <button type="button" className="v2-ghost" onClick={() => setConfirmNew(false)}>取消</button>
+                </div>
+              </div>
+            )}
           </div>
           {menuView === 'settings' && (
             <div className="v2-settings-panel">
@@ -421,9 +544,7 @@ export default function V2App() {
             </div>
           )}
           <p className="v2-title-foot">
-            {isTouch
-              ? '左侧拖动移动 · 右侧滑动观察 · 靠近物件点「查看」'
-              : 'WASD 移动 · 鼠标观察 · E 交互 · Esc 暂停'}
+            {isTouch ? '左侧拖动移动 · 右侧滑动观察 · 靠近物件点「查看」' : 'WASD 移动 · 鼠标观察 · E 交互 · N 手记 · Esc 暂停'}
           </p>
         </div>
       )}

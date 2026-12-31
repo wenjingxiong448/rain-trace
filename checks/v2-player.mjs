@@ -83,7 +83,7 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   await page.goto(url)
-  await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  await page.getByRole('button', { name: '新调查' }).click()
   await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await page.getByRole('button', { name: /跳过开场/ }).click()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
@@ -151,9 +151,13 @@ try {
   for (let cycle = 0; cycle < 3; cycle++) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '返回主菜单' }).click()
-    await page.waitForFunction(() => document.body.innerText.includes('进入旧气象站'), null, { timeout: 5000 })
+    await page.getByRole('button', { name: '新调查' }).waitFor({ timeout: 5000 })
     await page.waitForFunction(() => !!window.__v2World && window.__v2Stats?.frames > 5, null, { timeout: 15000 })
-    await page.getByRole('button', { name: /进入旧气象站/ }).click()
+    await page.getByRole('button', { name: '新调查' }).click()
+    await page.waitForTimeout(200)
+    if (await page.getByRole('button', { name: '确认覆盖并开始' }).isVisible().catch(() => false)) {
+      await page.getByRole('button', { name: '确认覆盖并开始' }).click()
+    }
     await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
     await page.getByRole('button', { name: /跳过开场/ }).click()
     await page.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
@@ -166,7 +170,7 @@ try {
   const qerrors = []
   qpage.on('pageerror', e => qerrors.push(e.message))
   await qpage.goto(url)
-  await qpage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await qpage.getByRole('button', { name: '新调查' }).click()
   await qpage.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await qpage.getByRole('button', { name: /跳过开场/ }).click()
   await qpage.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
@@ -225,7 +229,7 @@ try {
   const terrors = []
   touchPage.on('pageerror', e => terrors.push(e.message))
   await touchPage.goto(url)
-  await touchPage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await touchPage.getByRole('button', { name: '新调查' }).click()
   await touchPage.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await touchPage.getByRole('button', { name: /跳过开场/ }).click()
   await touchPage.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
@@ -266,7 +270,7 @@ try {
   // ---------- WebGL 上下文丢失（需要正常 WebGL 环境）----------
   const lpage = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   await lpage.goto(url)
-  await lpage.getByRole('button', { name: /进入旧气象站/ }).click()
+  await lpage.getByRole('button', { name: '新调查' }).click()
   await lpage.waitForFunction(() => window.__v2Stats?.frames > 10, null, { timeout: 30000 })
   await lpage.evaluate(() => document.querySelector('.v2-canvas').dispatchEvent(new Event('webglcontextlost')))
   await lpage.getByText('画面暂时无法启动').waitFor({ timeout: 5000 })

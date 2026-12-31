@@ -9,6 +9,7 @@ export class Engine {
     this.paused = false
     this.updatables = []
     this.overlayRender = null
+    this.renderOverride = null
     this.stats = { frames: 0 }
     this.listeners = {}
     // 统计对象仅在开发态挂到全局，正式构建不暴露
@@ -82,7 +83,8 @@ export class Engine {
     this.stats.triangles = info.triangles
     this.stats.pixelRatio = this.renderer.getPixelRatio()
     this.stats.shadowMapEnabled = this.renderer.shadowMap.enabled
-    this.renderer.render(this.scene, this.camera)
+    if (this.renderOverride) this.renderOverride(this.renderer, this.camera)
+    else this.renderer.render(this.scene, this.camera)
     if (this.overlayRender) this.overlayRender(this.renderer)
   }
 

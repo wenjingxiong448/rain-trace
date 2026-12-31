@@ -14,7 +14,7 @@ const outGain = page => page.evaluate(() => window.__v2World.audioRef.getOutputG
 const ctxState = page => page.evaluate(() => window.__v2World.audioRef.ctx?.state || 'none')
 
 async function enterAndSkip(page) {
-  await page.getByRole('button', { name: /进入旧气象站/ }).click()
+  await page.getByRole('button', { name: '新调查' }).click()
   await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await page.getByRole('button', { name: /跳过开场/ }).click()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
@@ -81,7 +81,7 @@ try {
   intro.on('pageerror', e => ierrors.push(e.message))
   await intro.goto(url)
   await intro.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
-  await intro.getByRole('button', { name: /进入旧气象站/ }).click()
+  await intro.getByRole('button', { name: '新调查' }).click()
   await intro.waitForFunction(() => window.__v2World?.introRef?.active === true, null, { timeout: 15000 })
   await intro.waitForTimeout(400)
   // Esc 在开场中应暂停而不是跳过

@@ -14,7 +14,7 @@
     "offline": "node scripts/offline.mjs",
     "test:ui": "node checks/visual.mjs && node checks/saves.mjs && node checks/play.mjs",
     "test:offline": "node checks/offline.mjs",
-    "test:v2": "node checks/v2.mjs && node checks/v2-player.mjs && node checks/v2-intro.mjs && node checks/v2-touch.mjs && node checks/v2-pause.mjs && node checks/v2-prod.mjs && node checks/v2-natural.mjs"
+    "test:v2": "node checks/v2.mjs && node checks/v2-player.mjs && node checks/v2-intro.mjs && node checks/v2-touch.mjs && node checks/v2-pause.mjs && node checks/v2-prod.mjs && node checks/v2-natural.mjs && node checks/v2-prologue.mjs"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^6.0.1",

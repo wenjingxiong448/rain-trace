@@ -43,7 +43,7 @@ try {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(url)
-  await page.getByRole('button', { name: /进入旧气象站/ }).tap()
+  await page.getByRole('button', { name: '新调查' }).tap()
   await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await page.getByRole('button', { name: /跳过开场/ }).tap()
   await page.waitForFunction(() => window.__v2Stats?.frames > 30, null, { timeout: 30000 })
@@ -116,7 +116,7 @@ try {
   assert.equal(footVisible, false, '横屏矮视口下底部提示应隐藏，避免与按钮重叠')
   if (process.env.SCREENSHOTS) await land.screenshot({ path: join(process.env.SCREENSHOTS, '003A-横屏主菜单.png') })
 
-  await land.getByRole('button', { name: /进入旧气象站/ }).tap()
+  await land.getByRole('button', { name: '新调查' }).tap()
   await land.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
   await land.getByRole('button', { name: /跳过开场/ }).tap()
   await land.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
@@ -129,10 +129,10 @@ try {
   await land.getByRole('button', { name: '继续调查' }).tap()
   await land.waitForFunction(() => !document.body.innerText.includes('调查暂停'), null, { timeout: 5000 })
   // 字幕与提示条不重叠
-  await land.evaluate(() => window.__v2World.debugTeleport(-1.15, -0.52, 0, -0.72))
-  await land.waitForFunction(() => document.body.innerText.includes('打开收音机'), null, { timeout: 5000 })
+  await land.evaluate(() => window.__v2World.debugTeleport(1.06, -0.55, 0, -0.57))
+  await land.waitForFunction(() => document.body.innerText.includes('关掉台灯'), null, { timeout: 5000 })
   await land.locator('.v2-interact-btn').tap()
-  await land.waitForFunction(() => document.body.innerText.includes('暴雨广播'), null, { timeout: 5000 })
+  await land.waitForFunction(() => document.body.innerText.includes('房间暗了下来'), null, { timeout: 5000 })
   const promptBox = await box(land, '.v2-prompt')
   const captionBox = await box(land, '.v2-caption')
   assert.ok(promptBox && captionBox, '提示与字幕应同时存在')
