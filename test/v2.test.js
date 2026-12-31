@@ -26,10 +26,16 @@ test('圆形碰撞：单帧推挤位移受限，不会瞬移', () => {
 
 test('设置归一化：非法档位回退默认，数值越界裁剪', () => {
   assert.equal(normalizeSettings({ quality: 'ultra' }).quality, 'medium')
-  const clamped = normalizeSettings({ quality: 'high', sensitivity: 9, volume: -3 })
+  const clamped = normalizeSettings({ quality: 'high', sensitivity: 9, volume: -3, lightning: false, motion: 'fast' })
   assert.equal(clamped.sensitivity, 2)
   assert.equal(clamped.volume, 0)
-  assert.deepEqual(normalizeSettings(null), { quality: 'medium', sensitivity: 1, volume: 0.7 })
+  assert.equal(clamped.lightning, false, '显式 false 应关闭闪电')
+  assert.equal(clamped.motion, 'full', '未知动效档应回退标准')
+  assert.deepEqual(
+    normalizeSettings({ quality: 'low', motion: 'reduced' }),
+    { quality: 'low', sensitivity: 1, volume: 0.7, lightning: true, motion: 'reduced' },
+  )
+  assert.deepEqual(normalizeSettings(null), { quality: 'medium', sensitivity: 1, volume: 0.7, lightning: true, motion: 'full' })
 })
 
 test('画质档位字段完整', () => {
