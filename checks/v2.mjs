@@ -36,6 +36,29 @@ try {
   const z1 = await page.evaluate(() => window.__v2World.getPos().z)
   assert.ok(z1 < z0 - 0.2, `W 键应前进: ${z0} -> ${z1}`)
 
+  // 出生点必须在房间内
+  const spawn = await page.evaluate(() => window.__v2World.getPos())
+  assert.ok(spawn.x >= -3.12 && spawn.x <= 3.12 && spawn.z >= -1.32 && spawn.z <= 1.32, `出生点越界: ${JSON.stringify(spawn)}`)
+
+  // 任务01验收：从出生点用真实键盘向各方向连续移动 10 秒，不得穿墙、越界或卡死
+  const framesBeforeWander = await page.evaluate(() => window.__v2Stats.frames)
+  const route = [['w'], ['w', 'd'], ['d'], ['s', 'd'], ['s'], ['s', 'a'], ['a'], ['w', 'a']]
+  let pressed = []
+  for (const keys of route) {
+    for (const key of pressed) if (!keys.includes(key)) await page.keyboard.up(key)
+    for (const key of keys) if (!pressed.includes(key)) await page.keyboard.down(key)
+    pressed = keys
+    await page.waitForTimeout(1250)
+  }
+  for (const key of pressed) await page.keyboard.up(key)
+  const wander = await page.evaluate(() => ({
+    pos: window.__v2World.getPos(),
+    frames: window.__v2Stats.frames,
+  }))
+  assert.ok(Number.isFinite(wander.pos.x) && Number.isFinite(wander.pos.z), '位置出现 NaN')
+  assert.ok(wander.pos.x >= -3.12 && wander.pos.x <= 3.12 && wander.pos.z >= -1.32 && wander.pos.z <= 1.32, `移动后越界: ${JSON.stringify(wander.pos)}`)
+  assert.ok(wander.frames > framesBeforeWander + 100, '移动期间渲染卡死')
+
   // 走近台灯应出现提示，按 E 可关灯
   await page.evaluate(() => window.__v2World.debugTeleport(1.06, -0.55, 0, -0.57))
   await page.waitForFunction(() => document.body.innerText.includes('台灯'), null, { timeout: 5000 })

@@ -11,6 +11,15 @@ const KEYMAP = {
 const WALK_SPEED = 2.1
 const EYE_HEIGHT = 1.62
 const PLAYER_RADIUS = 0.28
+// 房间内边界：墙体内侧再留出身位，任何情况不允许越界。
+const BOUNDS = { minX: -3.12, maxX: 3.12, minZ: -1.32, maxZ: 1.32 }
+
+function clampToBounds(x, z) {
+  return {
+    x: Math.min(Math.max(x, BOUNDS.minX), BOUNDS.maxX),
+    z: Math.min(Math.max(z, BOUNDS.minZ), BOUNDS.maxZ),
+  }
+}
 
 export class FirstPersonControls {
   constructor({ canvas, camera, colliders, getSensitivity, onUnlock }) {
@@ -29,6 +38,10 @@ export class FirstPersonControls {
     this.locked = false
     this.paused = false
     this.bobT = 0
+    // 出生点必须在边界内且不与任何碰撞体重叠。
+    const spawn = clampToBounds(camera.position.x, camera.position.z)
+    camera.position.x = spawn.x
+    camera.position.z = spawn.z
 
     this.onKeyDown = event => {
       const key = KEYMAP[event.code]
@@ -140,9 +153,10 @@ export class FirstPersonControls {
       const cos = Math.cos(this.yaw)
       const dx = (cos * mx - sin * mz) * WALK_SPEED * dt
       const dz = (-sin * mx - cos * mz) * WALK_SPEED * dt
-      const next = resolveCircle(pos.x + dx, pos.z + dz, PLAYER_RADIUS, this.colliders)
-      pos.x = next.x
-      pos.z = next.z
+      const moved = resolveCircle(pos.x + dx, pos.z + dz, PLAYER_RADIUS, this.colliders)
+      const safe = clampToBounds(moved.x, moved.z)
+      pos.x = safe.x
+      pos.z = safe.z
       this.bobT += dt * WALK_SPEED * 2.4
       pos.y = EYE_HEIGHT + Math.sin(this.bobT) * 0.018
     } else {

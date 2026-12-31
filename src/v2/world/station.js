@@ -9,6 +9,7 @@ export function buildStation(scene, quality) {
   const disposables = []
   const colliders = []
   const pickables = []
+  const occluders = []
   const tweens = []
   const state = { lampOn: true, drawerOpen: false, radioOn: false }
 
@@ -59,14 +60,14 @@ export function buildStation(scene, quality) {
   box(7.5, 0.15, 3.55, mat(0x3a3f38, { roughness: 1 }), 0, 3.175, 0, { cast: false })
 
   // 前墙（含窗洞：x ∈ [-0.45, 1.25]，y ∈ [0.95, 2.35]）
-  box(3.2, 3.25, 0.15, wallMat, -2.05, 1.625, -1.775, { cast: false })
-  box(2.4, 3.25, 0.15, wallMat, 2.45, 1.625, -1.775, { cast: false })
-  box(1.7, 0.9, 0.15, wallMat, 0.4, 2.8, -1.775, { cast: false })
-  box(1.7, 0.95, 0.15, wallMat, 0.4, 0.475, -1.775, { cast: false })
+  const frontLeftWall = box(3.2, 3.25, 0.15, wallMat, -2.05, 1.625, -1.775, { cast: false })
+  const frontRightWall = box(2.4, 3.25, 0.15, wallMat, 2.45, 1.625, -1.775, { cast: false })
+  const frontTopWall = box(1.7, 0.9, 0.15, wallMat, 0.4, 2.8, -1.775, { cast: false })
+  const frontSillWall = box(1.7, 0.95, 0.15, wallMat, 0.4, 0.475, -1.775, { cast: false })
   // 后墙、左右墙
-  box(7.5, 3.25, 0.15, wallMat, 0, 1.625, 1.775, { cast: false })
-  box(0.15, 3.25, 3.55, wallMat, -3.575, 1.625, 0, { cast: false })
-  box(0.15, 3.25, 3.55, wallMat, 3.575, 1.625, 0, { cast: false })
+  const backWall = box(7.5, 3.25, 0.15, wallMat, 0, 1.625, 1.775, { cast: false })
+  const leftWall = box(0.15, 3.25, 3.55, wallMat, -3.575, 1.625, 0, { cast: false })
+  const rightWall = box(0.15, 3.25, 3.55, wallMat, 3.575, 1.625, 0, { cast: false })
   // 绿色墙裙（贴内墙一圈）
   box(7.28, 1.15, 0.03, skirtMat, 0, 0.575, -1.68, { cast: false })
   box(7.28, 1.15, 0.03, skirtMat, 0, 0.575, 1.68, { cast: false })
@@ -79,7 +80,19 @@ export function buildStation(scene, quality) {
   box(1.82, 0.08, 0.08, darkWood, 0.4, 0.93, -1.73)
   box(1.82, 0.08, 0.08, darkWood, 0.4, 2.37, -1.73)
   box(1.7, 0.05, 0.05, darkWood, 0.4, 1.65, -1.73)
-  plane(1.7, 1.4, mat(0x7d98a8, { transparent: true, opacity: 0.14, roughness: 0.15, metalness: 0.1 }), 0.4, 1.65, -1.78)
+  const glass = plane(1.7, 1.4, mat(0x7d98a8, { transparent: true, opacity: 0.14, roughness: 0.15, metalness: 0.1 }), 0.4, 1.65, -1.78)
+
+  // 房间外围碰撞：四面墙（含窗洞整段）、关闭的门。
+  colliders.push(
+    makeBox(0, -1.755, 3.8, 0.12),   // 前墙（覆盖窗户）
+    makeBox(0.4, -1.755, 0.85, 0.12), // 窗洞位置再加固一层
+    makeBox(0, 1.755, 3.8, 0.12),    // 后墙
+    makeBox(-3.575, 0, 0.12, 1.9),   // 左墙
+    makeBox(3.575, 0, 0.12, 1.9),    // 右墙
+    makeBox(3.5, 0.9, 0.14, 0.55),   // 关闭状态的门
+  )
+  // 交互射线遮挡物：墙体、玻璃与门，防止隔空操作。
+  occluders.push(frontLeftWall, frontRightWall, frontTopWall, frontSillWall, backWall, leftWall, rightWall, glass)
 
   // ---------- 窗外夜色 ----------
   plane(18, 10, basicMat(0x05090d), 0.4, 4, -8.5)
@@ -208,6 +221,7 @@ export function buildStation(scene, quality) {
 
   // 门与门后红伞
   const door = box(0.05, 2.05, 0.92, darkWood, 3.45, 1.025, 0.9)
+  occluders.push(door)
   const knob = new THREE.Mesh(track(new THREE.SphereGeometry(0.032, 12, 10)), brassMat)
   knob.position.set(3.41, 1.05, 0.52)
   group.add(knob)
@@ -266,6 +280,7 @@ export function buildStation(scene, quality) {
   return {
     group,
     colliders,
+    occluders,
     pickables,
     state,
     lights: { lampLight, bulbMat, dialMat, moon, lightning, streetGlow },

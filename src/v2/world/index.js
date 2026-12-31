@@ -28,6 +28,7 @@ export function createWorld(engine, settings, handlers) {
   const interact = new InteractionSystem({
     camera: engine.camera,
     getTargets: () => station.pickables,
+    getOccluders: () => station.occluders,
     onPrompt: handlers.onPrompt,
   })
   audio.start()

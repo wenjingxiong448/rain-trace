@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 
-// 准星交互：射线检测视线中心的可交互物件，回调提示标签。
+// 准星交互：射线检测视线中心的可交互物件；实体遮挡物优先，防止隔空操作。
 export class InteractionSystem {
-  constructor({ camera, getTargets, onPrompt, maxDistance = 2.4 }) {
+  constructor({ camera, getTargets, getOccluders, onPrompt, maxDistance = 2.4 }) {
     this.camera = camera
     this.getTargets = getTargets
+    this.getOccluders = getOccluders || (() => [])
     this.onPrompt = onPrompt
     this.ray = new THREE.Raycaster()
     this.ray.far = maxDistance
+    this.occlusionRay = new THREE.Raycaster()
     this.center = new THREE.Vector2(0, 0)
     this.current = null
     this.promptLabel = null
@@ -19,7 +21,14 @@ export class InteractionSystem {
     const targets = this.getTargets()
     this.ray.setFromCamera(this.center, this.camera)
     const hit = this.ray.intersectObjects(targets, false)[0]
-    const ref = hit ? hit.object.userData.interactRef : null
+    let ref = null
+    if (hit) {
+      // 遮挡检测：任何实体（墙、玻璃、门）比目标更近时，目标不可交互。
+      this.occlusionRay.setFromCamera(this.center, this.camera)
+      this.occlusionRay.far = hit.distance - 0.02
+      const blocker = this.occlusionRay.intersectObjects(this.getOccluders(), false)[0]
+      if (!blocker) ref = hit.object.userData.interactRef
+    }
     const label = ref ? ref.label : null
     if (label !== this.promptLabel) {
       this.promptLabel = label
