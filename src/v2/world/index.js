@@ -3,8 +3,9 @@ import { buildStation } from './station.js'
 import { RainSystem } from './rain.js'
 import { SoundScape } from './audio.js'
 import { FirstPersonControls } from './controls.js'
+import { InteractionSystem } from './interact.js'
 
-// 世界入口：按提交节奏逐步接入场景、雨幕、控制与交互。
+// 世界入口：场景、雨幕、音效、控制与交互的组装层。
 export function createWorld(engine, settings, handlers) {
   const ref = { current: settings }
   engine.scene.fog = new THREE.FogExp2(0x0a1416, engine.quality.fogDensity)
@@ -24,22 +25,84 @@ export function createWorld(engine, settings, handlers) {
     getSensitivity: () => ref.current.sensitivity,
     onUnlock: handlers.onUnlock,
   })
+  const interact = new InteractionSystem({
+    camera: engine.camera,
+    getTargets: () => station.pickables,
+    onPrompt: handlers.onPrompt,
+  })
   audio.start()
   engine.updatables.push(
     station.update.bind(station),
     rain.update.bind(rain),
     controls.update.bind(controls),
+    interact.update.bind(interact),
   )
 
-  const state = { ...station.state, radioOn: false }
+  // ---------- 交互定义 ----------
+  const actions = {
+    lamp: {
+      get label() { return station.state.lampOn ? '关掉台灯' : '打开台灯' },
+      action() {
+        station.setLamp(!station.state.lampOn)
+        handlers.onCaption?.(station.state.lampOn ? '暖黄的光又罩住了桌面。' : '房间暗了下来，只剩窗外的雨。')
+      },
+    },
+    drawer: {
+      get label() { return station.state.drawerOpen ? '关上抽屉' : '拉开抽屉' },
+      action() {
+        station.setDrawer(!station.state.drawerOpen)
+        if (station.state.drawerOpen) handlers.onCaption?.('抽屉里只有一盒回形针和半截铅笔。')
+      },
+    },
+    radio: {
+      get label() { return station.state.radioOn ? '关掉收音机' : '打开收音机' },
+      action() {
+        const on = !station.state.radioOn
+        station.state.radioOn = on
+        station.setRadioDial(on)
+        audio.setRadio(on)
+        handlers.onCaption?.(on ? '沙沙声里，传出十九年前的暴雨广播。' : '广播停了，房间里只剩雨声。')
+      },
+    },
+    phone: {
+      label: '拿起听筒',
+      action() {
+        audio.beeps()
+        handlers.onCaption?.('听筒里只有忙音——可刚才，明明响过三声轻响。')
+      },
+    },
+    report: {
+      label: '翻看气象年报',
+      action() {
+        handlers.onNote?.({
+          title: '2003 年气象年报（装订本）',
+          body: [
+            '8 月 17 日，天气：晴。',
+            '降水量：0.0 毫米。',
+            '纸张背面有轻微压痕，像是被一张照片压出来的。',
+          ],
+        })
+      },
+    },
+  }
+  for (const mesh of station.pickables) {
+    const action = actions[mesh.userData.interactId]
+    if (action) mesh.userData.interactRef = action
+  }
+
+  // 与 station 共享同一状态对象，避免快照过期。
+  const state = station.state
   return {
     state,
     rainRef: rain,
     audioRef: audio,
     setPaused(paused) {
       controls.setPaused(paused)
+      interact.setPaused(paused)
     },
-    perform() {},
+    perform() {
+      interact.perform()
+    },
     setSettings(next) {
       ref.current = next
       audio.setVolume(next.volume)
@@ -48,11 +111,11 @@ export function createWorld(engine, settings, handlers) {
     requestLock() {
       controls.requestLock()
     },
-    debugTeleport(x, z, yaw = 0) {
+    debugTeleport(x, z, yaw = 0, pitch = 0) {
       engine.camera.position.set(x, 1.62, z)
       controls.yaw = yaw
-      controls.pitch = 0
-      engine.camera.rotation.set(0, yaw, 0)
+      controls.pitch = pitch
+      engine.camera.rotation.set(pitch, yaw, 0)
     },
     getPos() {
       return { x: engine.camera.position.x, z: engine.camera.position.z }

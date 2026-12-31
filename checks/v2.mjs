@@ -36,6 +36,26 @@ try {
   const z1 = await page.evaluate(() => window.__v2World.getPos().z)
   assert.ok(z1 < z0 - 0.2, `W 键应前进: ${z0} -> ${z1}`)
 
+  // 走近台灯应出现提示，按 E 可关灯
+  await page.evaluate(() => window.__v2World.debugTeleport(1.06, -0.55, 0, -0.57))
+  await page.waitForFunction(() => document.body.innerText.includes('台灯'), null, { timeout: 5000 })
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-interact.png') })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.lampOn === false, null, { timeout: 5000 })
+
+  // 档案柜抽屉可拉开
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -0.68))
+  await page.waitForFunction(() => document.body.innerText.includes('拉开抽屉'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.drawerOpen === true, null, { timeout: 5000 })
+
+  // 翻看年报应打开手记遮罩
+  await page.evaluate(() => window.__v2World.debugTeleport(1.62, -0.3, 0, -0.8))
+  await page.waitForFunction(() => document.body.innerText.includes('翻看气象年报'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => document.body.innerText.includes('降水量：0.0 毫米'), null, { timeout: 5000 })
+  await page.getByRole('button', { name: '放回原处' }).click()
+
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })
   console.log('v2 冒烟检查通过：渲染循环正常，无页面报错')
