@@ -66,10 +66,17 @@ export class Engine {
   tick() {
     if (this.disposed) return
     requestAnimationFrame(this.tick)
-    const dt = Math.min(this.clock.getDelta(), 0.05)
+    const rawDt = this.clock.getDelta()
+    const dt = Math.min(rawDt, 0.05)
     if (this.paused) return
     for (const update of this.updatables) update(dt)
     this.stats.frames++
+    if (rawDt > 0) this.stats.fps = Math.round((this.stats.fps || 60) * 0.92 + (1 / rawDt) * 0.08)
+    const info = this.renderer.info.render
+    this.stats.drawCalls = info.calls
+    this.stats.triangles = info.triangles
+    this.stats.pixelRatio = this.renderer.getPixelRatio()
+    this.stats.shadowMapEnabled = this.renderer.shadowMap.enabled
     this.renderer.render(this.scene, this.camera)
   }
 

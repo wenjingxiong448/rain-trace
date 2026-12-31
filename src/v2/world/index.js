@@ -93,10 +93,8 @@ export function createWorld(engine, settings, handlers) {
 
   // 与 station 共享同一状态对象，避免快照过期。
   const state = station.state
-  return {
+  const world = {
     state,
-    rainRef: rain,
-    audioRef: audio,
     setPaused(paused) {
       controls.setPaused(paused)
       interact.setPaused(paused)
@@ -113,15 +111,6 @@ export function createWorld(engine, settings, handlers) {
     requestLock() {
       controls.requestLock()
     },
-    debugTeleport(x, z, yaw = 0, pitch = 0) {
-      engine.camera.position.set(x, 1.62, z)
-      controls.yaw = yaw
-      controls.pitch = pitch
-      engine.camera.rotation.set(pitch, yaw, 0)
-    },
-    getPos() {
-      return { x: engine.camera.position.x, z: engine.camera.position.z }
-    },
     dispose() {
       engine.updatables.length = 0
       controls.dispose()
@@ -130,4 +119,25 @@ export function createWorld(engine, settings, handlers) {
       station.dispose()
     },
   }
+
+  // 调试与自动化检查接口只在开发环境暴露，正式构建不携带。
+  if (import.meta.env.DEV) {
+    Object.assign(world, {
+      rainRef: rain,
+      audioRef: audio,
+      debugTeleport(x, z, yaw = 0, pitch = 0) {
+        engine.camera.position.set(x, 1.62, z)
+        controls.yaw = yaw
+        controls.pitch = pitch
+        engine.camera.rotation.set(pitch, yaw, 0)
+      },
+      getPos() {
+        return { x: engine.camera.position.x, z: engine.camera.position.z }
+      },
+      getRot() {
+        return { yaw: controls.yaw, pitch: controls.pitch }
+      },
+    })
+  }
+  return world
 }
