@@ -13,13 +13,15 @@
     "test": "node --test",
     "offline": "node scripts/offline.mjs",
     "test:ui": "node checks/visual.mjs && node checks/saves.mjs && node checks/play.mjs",
-    "test:offline": "node checks/offline.mjs"
+    "test:offline": "node checks/offline.mjs",
+    "test:v2": "node checks/v2.mjs"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^6.0.1",
     "lucide-react": "^1.98.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.4.0",

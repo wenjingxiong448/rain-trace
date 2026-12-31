@@ -1,0 +1,82 @@
+import * as THREE from 'three'
+import { QUALITY } from './quality.js'
+
+// 2.0 引擎核心：渲染器、相机、主循环与窗口自适应。
+export class Engine {
+  constructor(canvas, settings) {
+    this.canvas = canvas
+    this.disposed = false
+    this.paused = false
+    this.updatables = []
+    this.stats = { frames: 0 }
+    window.__v2Stats = this.stats
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.08
+
+    this.scene = new THREE.Scene()
+    this.scene.background = new THREE.Color(0x05090b)
+    this.camera = new THREE.PerspectiveCamera(66, 1, 0.05, 80)
+    this.camera.position.set(0.4, 1.62, 1.2)
+
+    this.applyQuality(settings.quality)
+    this.clock = new THREE.Clock()
+    this.onResize = () => this.resize()
+    window.addEventListener('resize', this.onResize)
+    this.resize()
+    this.tick = this.tick.bind(this)
+    requestAnimationFrame(this.tick)
+  }
+
+  applyQuality(name) {
+    const preset = QUALITY[name] || QUALITY.medium
+    this.quality = preset
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio))
+    this.renderer.shadowMap.enabled = preset.shadows
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    if (this.scene.fog) this.scene.fog.density = preset.fogDensity
+    return preset
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth || window.innerWidth
+    const h = this.canvas.clientHeight || window.innerHeight
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+  }
+
+  setPaused(paused) {
+    this.paused = paused
+    if (!paused) this.clock.getDelta()
+  }
+
+  tick() {
+    if (this.disposed) return
+    requestAnimationFrame(this.tick)
+    const dt = Math.min(this.clock.getDelta(), 0.05)
+    if (this.paused) return
+    for (const update of this.updatables) update(dt)
+    this.stats.frames++
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  dispose() {
+    this.disposed = true
+    window.removeEventListener('resize', this.onResize)
+    this.scene.traverse(obj => {
+      obj.geometry?.dispose?.()
+      const materials = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
+      for (const material of materials) {
+        for (const value of Object.values(material)) {
+          if (value && value.isTexture) value.dispose()
+        }
+        material.dispose()
+      }
+    })
+    this.renderer.dispose()
+    if (window.__v2Stats === this.stats) delete window.__v2Stats
+  }
+}
