@@ -11,7 +11,8 @@ export class Engine {
     this.overlayRender = null
     this.stats = { frames: 0 }
     this.listeners = {}
-    window.__v2Stats = this.stats
+    // 统计对象仅在开发态挂到全局，正式构建不暴露
+    if (import.meta.env.DEV) window.__v2Stats = this.stats
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -33,7 +34,7 @@ export class Engine {
     this.camera.position.set(0.4, 1.62, 1.2)
 
     this.applyQuality(settings.quality)
-    this.clock = new THREE.Clock()
+    this.lastTime = performance.now()
     this.onResize = () => this.resize()
     window.addEventListener('resize', this.onResize)
     this.resize()
@@ -46,7 +47,7 @@ export class Engine {
     this.quality = preset
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio))
     this.renderer.shadowMap.enabled = preset.shadows
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     if (this.scene.fog) this.scene.fog.density = preset.fogDensity
     return preset
   }
@@ -61,13 +62,16 @@ export class Engine {
 
   setPaused(paused) {
     this.paused = paused
-    if (!paused) this.clock.getDelta()
+    if (!paused) this.lastTime = performance.now()
   }
 
   tick() {
     if (this.disposed) return
     requestAnimationFrame(this.tick)
-    const rawDt = this.clock.getDelta()
+    // 以 performance.now 手动计时（替代已弃用的 THREE.Clock）
+    const now = performance.now()
+    const rawDt = Math.max(0, (now - this.lastTime) / 1000)
+    this.lastTime = now
     const dt = Math.min(rawDt, 0.05)
     if (this.paused) return
     for (const update of this.updatables) update(dt)
@@ -106,6 +110,6 @@ export class Engine {
       }
     })
     this.renderer.dispose()
-    if (window.__v2Stats === this.stats) delete window.__v2Stats
+    if (import.meta.env.DEV && window.__v2Stats === this.stats) delete window.__v2Stats
   }
 }

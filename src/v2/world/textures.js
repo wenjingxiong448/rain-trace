@@ -391,48 +391,65 @@ export function enamelTexture() {
   })
 }
 
-// 收音机刻度盘
+// 收音机刻度盘：提高亮度对比，暗处可读
 export function dialTexture() {
   return canvasTexture(256, 96, (ctx, w, h) => {
-    ctx.fillStyle = '#141210'
+    ctx.fillStyle = '#0e0c0a'
     ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = '#c8b070'
-    ctx.fillStyle = '#c8b070'
-    ctx.font = '12px serif'
+    ctx.strokeStyle = '#e8c878'
+    ctx.fillStyle = '#e8c878'
+    ctx.lineWidth = 2
+    ctx.font = 'bold 13px serif'
     ctx.textAlign = 'center'
     for (let i = 0; i <= 12; i++) {
       const x = 20 + i * 19.6
       const long = i % 3 === 0
       ctx.beginPath()
-      ctx.moveTo(x, 54)
-      ctx.lineTo(x, long ? 34 : 44)
+      ctx.moveTo(x, 56)
+      ctx.lineTo(x, long ? 32 : 44)
       ctx.stroke()
-      if (long) ctx.fillText(String(88 + i * 2), x, 26)
+      if (long) ctx.fillText(String(88 + i * 2), x, 24)
     }
-    ctx.fillStyle = '#8e2f2a'
-    ctx.font = '10px serif'
-    ctx.fillText('MHz', w - 30, 80)
-    ctx.fillText('中波', 26, 80)
+    ctx.fillStyle = '#c8503e'
+    ctx.font = 'bold 11px serif'
+    ctx.fillText('MHz', w - 30, 82)
+    ctx.fillText('中波', 26, 82)
   })
 }
 
-// 标签（打字机风）
+// 标签（打字机风）：高对比，暗处仍可辨认
 export function labelTexture(text, sub = '') {
   return canvasTexture(160, 76, (ctx, w, h) => {
-    ctx.fillStyle = '#d8cdb0'
+    ctx.fillStyle = '#e8dfc2'
     ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = 'rgba(80,66,44,0.7)'
+    ctx.strokeStyle = 'rgba(48,38,24,0.9)'
+    ctx.lineWidth = 2.5
     ctx.strokeRect(4, 4, w - 8, h - 8)
-    ctx.fillStyle = '#3a3222'
+    ctx.fillStyle = '#1e1810'
     ctx.textAlign = 'center'
-    ctx.font = 'bold 20px "SimSun", serif'
-    ctx.fillText(text, w / 2, 32)
+    ctx.font = 'bold 22px "SimSun", serif'
+    ctx.fillText(text, w / 2, 34)
     if (sub) {
-      ctx.font = '12px "SimSun", serif'
-      ctx.fillText(sub, w / 2, 56)
+      ctx.font = 'bold 14px "SimSun", serif'
+      ctx.fillText(sub, w / 2, 58)
     }
-    noise(ctx, w, h, 160, 0.05)
+    noise(ctx, w, h, 80, 0.04)
   })
+}
+
+// 浮尘软点：圆形径向渐变，替代方形点精灵
+export function softDotTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 32
+  canvas.height = 32
+  const ctx = canvas.getContext('2d')
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 15)
+  g.addColorStop(0, 'rgba(255,255,255,0.95)')
+  g.addColorStop(0.45, 'rgba(255,255,255,0.4)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 32, 32)
+  return new THREE.CanvasTexture(canvas)
 }
 
 // 年报背纸：压痕以明暗差记录，供 bumpMap 在斜光下显现照片轮廓

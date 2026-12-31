@@ -43,7 +43,7 @@ export class RainSystem {
     this.positions = new Float32Array(this.count * 6)
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3))
-    this.material = new THREE.LineBasicMaterial({ color: 0xa8c0cc, transparent: true, opacity: 0.32 })
+    this.material = new THREE.LineBasicMaterial({ color: 0x9ab4c2, transparent: true, opacity: 0.22 })
     this.lines = new THREE.LineSegments(geometry, this.material)
     this.lines.frustumCulled = false
     this.group.add(this.lines)

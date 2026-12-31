@@ -180,7 +180,7 @@ export default function V2App() {
         onUnlock: () => setMode(m => (m === 'explore' && !isTouch ? 'paused' : m)),
       })
       worldRef.current = world
-      window.__v2World = world
+      if (import.meta.env.DEV) window.__v2World = world
       applyMode(modeRef.current)
       if (modeRef.current === 'intro' && pendingSkip.current) {
         pendingSkip.current = false
@@ -193,7 +193,7 @@ export default function V2App() {
       engine.dispose()
       engineRef.current = null
       worldRef.current = null
-      delete window.__v2World
+      if (import.meta.env.DEV) delete window.__v2World
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gen, applyMode, showCaption])

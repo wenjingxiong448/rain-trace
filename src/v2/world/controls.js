@@ -151,7 +151,11 @@ export class FirstPersonControls {
   }
 
   requestLock() {
-    try { this.canvas.requestPointerLock() } catch { /* 无指针锁定环境时忽略 */ }
+    try {
+      // 无手势调用时浏览器会拒绝（Promise reject），静默忽略，由界面提示用户点击画面锁定
+      const result = this.canvas.requestPointerLock()
+      if (result && typeof result.catch === 'function') result.catch(() => {})
+    } catch { /* 无指针锁定环境时忽略 */ }
   }
 
   // 演出结束时把玩家放到指定站位与朝向（位置会被夹在房间边界内）。

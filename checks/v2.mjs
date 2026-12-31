@@ -11,7 +11,9 @@ try {
   browser = await chromium.launch({ channel: process.env.TEST_BROWSER || 'msedge', headless: true })
   const page = await browser.newPage()
   const errors = []
+  const warnings = []
   page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') warnings.push(m.text()) })
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   await page.goto(server.resolvedUrls.local[0] + 'v2.html')
 
@@ -177,8 +179,11 @@ try {
   // 拿起听筒：三声轻响字幕出现；接听近景下可小幅转头、不能走动、线端始终连着；放回后恢复移动
   await page.evaluate(() => window.__v2World.debugTeleport(1.9, -0.35, -0.28, -0.6))
   await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
-  await page.mouse.click(640, 360)
-  await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
+  // 跳过开场的手势通常已锁定指针；仅在未锁定时点击画面锁定（锁定态点击会产生真实位移转走视角）
+  if (!(await page.evaluate(() => !!document.pointerLockElement))) {
+    await page.mouse.click(640, 360)
+    await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
+  }
   await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.phoneHeld === true, null, { timeout: 5000 })
@@ -226,6 +231,7 @@ try {
   await page.getByRole('button', { name: '继续调查' }).click()
 
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
+  assert.equal(warnings.filter(w => /deprecated|has been removed/i.test(w)).length, 0, `不应出现弃用/回退警告: ${warnings.join(' | ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })
   console.log('v2 冒烟检查通过：渲染循环正常，无页面报错')
 } finally {

@@ -3,7 +3,7 @@ import { makeBox } from '../engine/collision.js'
 import {
   wallTexture, skirtTexture, woodTexture, floorTexture, metalTexture,
   calendarTexture, clockTexture, chartTexture, documentTexture,
-  enamelTexture, dialTexture, labelTexture, reportBackTexture, noteTexture,
+  enamelTexture, dialTexture, labelTexture, reportBackTexture, noteTexture, softDotTexture,
 } from './textures.js'
 
 // 旧气象站办公室：程序化几何 + 怀旧配色（方案 §7）。
@@ -107,6 +107,8 @@ export function buildStation(scene, quality, camera) {
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float dropLayer(vec2 uv, vec2 scale, float speedBase) {
         vec2 g = uv * scale;
+        // 每一行错开半格，避免水滴排成整齐的亮钉阵列
+        g.x += floor(g.y) * 0.37;
         vec2 cell = floor(g);
         vec2 f = fract(g);
         float rnd = hash(cell);
@@ -114,19 +116,19 @@ export function buildStation(scene, quality, camera) {
         float y = fract(uTime * speed + rnd * 7.31);
         vec2 dropPos = vec2(0.25 + rnd * 0.5, y * 1.4 - 0.2);
         vec2 d = (f - dropPos) * vec2(2.2, 1.0);
-        float drop = smoothstep(0.12, 0.04, length(d));
+        float drop = smoothstep(0.12, 0.04, length(d)) * (0.45 + 0.55 * rnd);
         // 拖尾只出现在水滴正上方的一条细窄竖带里
         float dy = f.y - dropPos.y;
         float trail = smoothstep(0.02, 0.06, dy) * (1.0 - smoothstep(0.06, 0.3, dy));
         float tailMask = smoothstep(0.15, 0.03, abs(f.x - dropPos.x));
-        return drop + trail * tailMask * 0.6;
+        return drop + trail * tailMask * 0.5;
       }
       void main() {
-        float a = dropLayer(vUv, vec2(9.0, 12.0), 0.55);
-        a += dropLayer(vUv + vec2(0.37, 0.11), vec2(14.0, 18.0), 0.8) * 0.7;
-        a += 0.06;
-        vec3 col = vec3(0.72, 0.82, 0.9) * (1.0 + uFlash * 2.5);
-        gl_FragColor = vec4(col, a * 0.55);
+        float a = dropLayer(vUv, vec2(7.0, 9.0), 0.5);
+        a += dropLayer(vUv + vec2(0.37, 0.11), vec2(11.0, 15.0), 0.75) * 0.55;
+        a += 0.05;
+        vec3 col = vec3(0.55, 0.67, 0.8) * (1.0 + uFlash * 2.5);
+        gl_FragColor = vec4(col, clamp(a, 0.0, 1.0) * 0.42);
       }
     `,
   })
@@ -215,6 +217,10 @@ export function buildStation(scene, quality, camera) {
   const cityGlow = new THREE.PointLight(0x6f8ba0, 5.6, 10, 1.8)
   cityGlow.position.set(-0.8, 2.0, -0.4)
   group.add(cityGlow)
+  // 档案柜一侧的弱冷光：不靠闪电也能认出柜牌与抽屉编号
+  const cabinetFill = new THREE.PointLight(0x8fa3b5, 2.4, 6, 1.8)
+  cabinetFill.position.set(-2.0, 1.8, 0.35)
+  group.add(cabinetFill)
   const moon = new THREE.DirectionalLight(0x9fb8cf, 0.75)
   moon.position.set(0.4, 5, -6)
   moon.target.position.set(0.4, 1, 0.5)
@@ -259,14 +265,14 @@ export function buildStation(scene, quality, camera) {
   group.add(bulb)
 
   // 电话（拨号盘结构 + 听筒 + 电话线）
-  const phoneBodyMat = mat(0x1f1d1a, { roughness: 0.42 })
+  const phoneBodyMat = mat(0x3a342c, { roughness: 0.42 })
   const phoneGroup = new THREE.Group()
   const phoneBase = box(0.26, 0.075, 0.2, phoneBodyMat, 2.2, 0.8475, -1.28)
   // 斜置拨号盘：指孔与指档
   const dialAssembly = new THREE.Group()
   dialAssembly.position.set(2.2, 0.895, -1.245)
   dialAssembly.rotation.x = -0.85
-  const dialPlate = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 24)), mat(0x2e2b26, { roughness: 0.5 }))
+  const dialPlate = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 24)), mat(0x5c564c, { roughness: 0.5 }))
   dialAssembly.add(dialPlate)
   for (let i = 0; i < 10; i++) {
     const angle = (i / 10) * Math.PI * 2 + 0.25
@@ -282,10 +288,10 @@ export function buildStation(scene, quality, camera) {
   const cradleL = box(0.02, 0.035, 0.05, phoneBodyMat, 2.12, 0.897, -1.3)
   const cradleR = box(0.02, 0.035, 0.05, phoneBodyMat, 2.28, 0.897, -1.3)
   const handset = new THREE.Group()
-  const handsetBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.23, 0.028, 0.05)), mat(0x191815, { roughness: 0.5 }))
+  const handsetBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.23, 0.028, 0.05)), mat(0x2e2924, { roughness: 0.5 }))
   handset.add(handsetBar)
   for (const sx of [-0.115, 0.115]) {
-    const cap = new THREE.Mesh(track(new THREE.SphereGeometry(0.031, 12, 10)), mat(0x191815, { roughness: 0.5 }))
+    const cap = new THREE.Mesh(track(new THREE.SphereGeometry(0.031, 12, 10)), mat(0x2e2924, { roughness: 0.5 }))
     cap.position.set(sx, -0.006, 0)
     cap.scale.set(1, 0.75, 1)
     handset.add(cap)
@@ -418,8 +424,9 @@ export function buildStation(scene, quality, camera) {
   box(0.16, 0.03, 0.02, brassMat, -2.7, 0.78, -0.96)
   colliders.push(makeBox(-2.7, -1.3, 0.3, 0.33))
   occluders.push(drawerFront, cabinetBody, trayLeft, trayRight, trayBack, trayBottom)
-  // 柜门编号标签
-  plane(0.15, 0.072, mat(0xd8cdb0, { roughness: 0.9, map: labelTexture('气象档案', '编号 03') }), -2.7, 1.29, -0.982)
+  // 柜门编号标签（微自发光，暗处仍可读）
+  const labelTex = labelTexture('气象档案', '编号 03')
+  plane(0.15, 0.072, mat(0xd8cdb0, { roughness: 0.9, map: labelTex, emissive: 0xffffff, emissiveMap: labelTex, emissiveIntensity: 0.34 }), -2.7, 1.29, -0.982)
   // 柜顶：搪瓷缸与文件袋
   cylinder(0.045, 0.04, 0.1, mat(0xdfe3dc, { roughness: 0.35, map: enamelTexture() }), -2.58, 1.39, -1.18)
   cylinder(0.037, 0.037, 0.008, mat(0x2a2620, { roughness: 1 }), -2.58, 1.439, -1.18)
@@ -454,7 +461,7 @@ export function buildStation(scene, quality, camera) {
     box(0.045, 0.6, 0.045, darkWood, lx, 0.31, lz)
   }
   colliders.push(makeBox(-1.2, -1.35, 0.27, 0.27))
-  const radioBody = box(0.44, 0.26, 0.16, mat(0x5a4632, { roughness: 0.7 }), -1.2, 0.77, -1.33)
+  const radioBody = box(0.44, 0.26, 0.16, mat(0x6f5842, { roughness: 0.7 }), -1.2, 0.77, -1.33)
   // 木壳包角
   for (const [rx, rz] of [[-1.395, -1.245], [-1.005, -1.245]]) {
     box(0.03, 0.27, 0.03, mat(0x3a2c1e, { roughness: 0.6 }), rx, 0.77, rz)
@@ -463,8 +470,9 @@ export function buildStation(scene, quality, camera) {
   for (let i = 0; i < 7; i++) {
     box(0.012, 0.17, 0.01, mat(0x241d15, { roughness: 0.75 }), -1.35 + i * 0.024, 0.77, -1.248)
   }
-  // 刻度盘面板与调谐指示灯
-  plane(0.13, 0.05, mat(0x141210, { roughness: 0.6, map: dialTexture() }), -1.14, 0.838, -1.246)
+  // 刻度盘面板（微自发光，暗处可读）与调谐指示灯
+  const dialTex = dialTexture()
+  plane(0.13, 0.05, mat(0x141210, { roughness: 0.6, map: dialTex, emissive: 0xffffff, emissiveMap: dialTex, emissiveIntensity: 0.5 }), -1.14, 0.838, -1.246)
   const dialMat = mat(0x5c1414, { emissive: 0xd8b46a, emissiveIntensity: 0 })
   const dial = cylinder(0.016, 0.016, 0.02, dialMat, -1.13, 0.79, -1.244, [Math.PI / 2, 0, 0])
   // 双旋钮
@@ -605,7 +613,7 @@ export function buildStation(scene, quality, camera) {
     dustData.push({ vy: 0.012 + Math.random() * 0.02, phase: Math.random() * Math.PI * 2 })
   }
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
-  const dust = new THREE.Points(dustGeo, track(new THREE.PointsMaterial({ color: 0xcfc4a6, size: 0.014, transparent: true, opacity: 0.15, depthWrite: false })))
+  const dust = new THREE.Points(dustGeo, track(new THREE.PointsMaterial({ color: 0xd8cfb8, size: 0.024, map: softDotTexture(), transparent: true, opacity: 0.26, depthWrite: false, alphaTest: 0.02 })))
   group.add(dust)
 
   // ---------- 交互登记 ----------
@@ -721,13 +729,15 @@ export function buildStation(scene, quality, camera) {
     },
     togglePhone,
     ringPhone,
-    // 调试/测试：电话线末端与听筒端点的世界坐标
-    getPhoneCordEnd() {
-      return {
-        cord: lastCordEnd.clone(),
-        handset: handset.localToWorld(new THREE.Vector3(-0.115, -0.006, 0)),
-      }
-    },
+    // 调试/测试：电话线末端与听筒端点的世界坐标（仅开发态暴露）
+    ...(import.meta.env.DEV ? {
+      getPhoneCordEnd() {
+        return {
+          cord: lastCordEnd.clone(),
+          handset: handset.localToWorld(new THREE.Vector3(-0.115, -0.006, 0)),
+        }
+      },
+    } : {}),
     update(dt, env = {}) {
       this.t = (this.t || 0) + dt
       this.motion = env.motion || 'full'
