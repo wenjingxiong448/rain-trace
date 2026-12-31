@@ -1,21 +1,17 @@
 import * as THREE from 'three'
+import { buildStation } from './station.js'
 
 // 世界入口：按提交节奏逐步接入场景、雨幕、控制与交互。
 export function createWorld(engine, settings, handlers) {
   const ref = { current: settings }
-  const group = new THREE.Group()
   engine.scene.fog = new THREE.FogExp2(0x0a1416, engine.quality.fogDensity)
+  engine.camera.position.set(0.4, 1.62, 1.2)
+  engine.camera.rotation.order = 'YXZ'
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 5),
-    new THREE.MeshStandardMaterial({ color: 0x3d3327, roughness: 0.95 }),
-  )
-  floor.rotation.x = -Math.PI / 2
-  group.add(floor)
-  group.add(new THREE.AmbientLight(0x2a333a, 0.6))
-  engine.scene.add(group)
+  const station = buildStation(engine.scene, engine.quality)
+  engine.updatables.push(station.update.bind(station))
 
-  const state = {}
+  const state = { ...station.state, radioOn: false }
   return {
     state,
     setPaused() {},
@@ -24,9 +20,8 @@ export function createWorld(engine, settings, handlers) {
     requestLock() {},
     debugTeleport() {},
     dispose() {
-      engine.scene.remove(group)
-      floor.geometry.dispose()
-      floor.material.dispose()
+      engine.updatables.length = 0
+      station.dispose()
     },
   }
 }
