@@ -10,7 +10,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test",
+    "offline": "node scripts/offline.mjs",
+    "test:ui": "node checks/visual.mjs && node checks/saves.mjs && node checks/play.mjs",
+    "test:offline": "node checks/offline.mjs"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^6.0.1",
