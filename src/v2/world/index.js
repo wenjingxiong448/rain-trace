@@ -50,12 +50,26 @@ export function createWorld(engine, settings, handlers) {
     },
   })
   audio.start()
+  // 主菜单背景：缓慢呼吸的办公室实景机位
+  let menuBackdrop = false
+  let menuT = 0
+  const menuLook = new THREE.Vector3(0.85, 1.02, -1.35)
   engine.updatables.push(
     rain.update.bind(rain),
     dt => station.update(dt, { flash: rain.flashLevel || 0, motion: ref.current.motion }),
     controls.update.bind(controls),
     interact.update.bind(interact),
     intro.update.bind(intro),
+    dt => {
+      if (!menuBackdrop) return
+      menuT += dt
+      engine.camera.position.set(
+        -0.75 + Math.sin(menuT * 0.085 + 0.6) * 1.05,
+        1.56 + Math.sin(menuT * 0.05) * 0.1,
+        1.08 + Math.cos(menuT * 0.06) * 0.22,
+      )
+      engine.camera.lookAt(menuLook)
+    },
   )
 
   const startInspect = (mesh, title) => {
@@ -138,9 +152,15 @@ export function createWorld(engine, settings, handlers) {
     perform() {
       interact.perform()
     },
+    // 主菜单背景镜头开关
+    setMenuBackdrop(active) {
+      menuBackdrop = active
+      if (!active) menuT = 0
+    },
     startIntro() {
       controls.setPaused(true)
       interact.setPaused(true)
+      audio.start()
       intro.start()
     },
     skipIntro() {

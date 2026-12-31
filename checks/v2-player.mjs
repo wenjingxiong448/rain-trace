@@ -147,11 +147,12 @@ try {
   await walkIntoWall(page, 0.4, -4, 2.2)
   await walkIntoWall(page, 6, 0.9, 2.2)
 
-  // 反复进入退出不应泄漏或报错
+  // 反复进入退出不应泄漏或报错（返回主菜单会销毁并重建世界）
   for (let cycle = 0; cycle < 3; cycle++) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '返回主菜单' }).click()
-    await page.waitForFunction(() => !window.__v2World, null, { timeout: 5000 })
+    await page.waitForFunction(() => document.body.innerText.includes('进入旧气象站'), null, { timeout: 5000 })
+    await page.waitForFunction(() => !!window.__v2World && window.__v2Stats?.frames > 5, null, { timeout: 15000 })
     await page.getByRole('button', { name: /进入旧气象站/ }).click()
     await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
     await page.getByRole('button', { name: /跳过开场/ }).click()
@@ -281,7 +282,7 @@ try {
   })
   const gpage = await browser.newPage()
   await gpage.goto(url)
-  await gpage.getByRole('button', { name: /进入旧气象站/ }).click()
+  // 主菜单背景即 3D：WebGL 不可用时一进页面就应出现友好提示而不是黑屏
   await gpage.getByText('画面暂时无法启动').waitFor({ timeout: 10000 })
   assert.ok(await gpage.getByRole('button', { name: '重试' }).isVisible(), '应有重试按钮')
   assert.ok(await gpage.getByRole('link', { name: /返回 1.0 档案版/ }).isVisible(), '应有返回 1.0 入口')

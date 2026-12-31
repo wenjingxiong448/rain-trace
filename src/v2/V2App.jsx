@@ -4,7 +4,51 @@ import { loadSettings, saveSettings, QUALITY, QUALITY_ORDER } from './engine/qua
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window)
 
-// 模式状态机：menu（主菜单）→ explore（探索）→ inspect（查看物品）→ paused（暂停）。
+// 设置行：主菜单设置界面与暂停面板共用
+function SettingsRows({ settings, onChange }) {
+  const qualityIndex = QUALITY_ORDER.indexOf(settings.quality)
+  return (
+    <>
+      <div className="v2-setting">
+        <label>画质</label>
+        <button
+          type="button"
+          onClick={() => onChange({ quality: QUALITY_ORDER[(qualityIndex + 1) % QUALITY_ORDER.length] })}
+        >{QUALITY[settings.quality].label}</button>
+      </div>
+      <div className="v2-setting">
+        <label>镜头速度</label>
+        <input
+          type="range" min="0.4" max="2" step="0.1" value={settings.sensitivity}
+          onChange={event => onChange({ sensitivity: Number(event.target.value) })}
+        />
+      </div>
+      <div className="v2-setting">
+        <label>音量</label>
+        <input
+          type="range" min="0" max="1" step="0.05" value={settings.volume}
+          onChange={event => onChange({ volume: Number(event.target.value) })}
+        />
+      </div>
+      <div className="v2-setting">
+        <label>闪电</label>
+        <button
+          type="button"
+          onClick={() => onChange({ lightning: !settings.lightning })}
+        >{settings.lightning ? '开' : '关'}</button>
+      </div>
+      <div className="v2-setting">
+        <label>动态效果</label>
+        <button
+          type="button"
+          onClick={() => onChange({ motion: settings.motion === 'full' ? 'reduced' : 'full' })}
+        >{settings.motion === 'full' ? '标准' : '减弱'}</button>
+      </div>
+    </>
+  )
+}
+
+// 模式状态机：menu（主菜单/动态3D背景）→ intro（开场演出）→ explore（探索）→ inspect（查看物品）→ paused（暂停）。
 export default function V2App() {
   const canvasRef = useRef(null)
   const engineRef = useRef(null)
@@ -13,6 +57,8 @@ export default function V2App() {
   const veilRef = useRef(null)
   const pendingSkip = useRef(false)
   const [mode, setMode] = useState('menu')
+  const [gen, setGen] = useState(0)
+  const [menuView, setMenuView] = useState('title')
   const [settings, setSettings] = useState(() => loadSettings())
   const [prompt, setPrompt] = useState(null)
   const [caption, setCaption] = useState(null)
@@ -21,7 +67,12 @@ export default function V2App() {
   const [locked, setLocked] = useState(false)
   const [glError, setGlError] = useState(false)
 
-  const started = mode !== 'menu'
+  const modeRef = useRef(mode)
+  modeRef.current = mode
+  const glErrorRef = useRef(glError)
+  glErrorRef.current = glError
+  const settingsRef = useRef(settings)
+  settingsRef.current = settings
 
   const updateSettings = useCallback(next => {
     setSettings(prev => {
@@ -38,16 +89,39 @@ export default function V2App() {
     captionTimer.current = setTimeout(() => setCaption(null), 4200)
   }, [])
 
-  // 引擎与世界的生命周期：进入后创建，返回主菜单时销毁。
+  // 按模式把状态应用到世界；世界异步创建完成与模式切换时都会调用。
+  const applyMode = useCallback(m => {
+    const engine = engineRef.current
+    const world = worldRef.current
+    if (!engine || !world) return
+    engine.setPaused(m === 'paused' || glErrorRef.current)
+    if (m === 'menu') {
+      world.setPaused(true, { suspendAudio: true })
+      world.setMenuBackdrop(true)
+      return
+    }
+    world.setMenuBackdrop(false)
+    if (m === 'intro') {
+      world.setPaused(true, { suspendAudio: false })
+      world.startIntro()
+    } else if (m === 'explore') {
+      world.setPaused(false, { suspendAudio: false })
+    } else if (m === 'inspect') {
+      world.setPaused(true, { suspendAudio: false })
+    } else if (m === 'paused') {
+      world.setPaused(true, { suspendAudio: true })
+    }
+    if (m !== 'explore') document.exitPointerLock?.()
+  }, [])
+
+  // 世界生命周期：挂载即创建（主菜单背景为动态 3D 办公室），返回主菜单时销毁重建。
   useEffect(() => {
-    if (!started) return
     const canvas = canvasRef.current
-    if (!canvas || engineRef.current) return
+    if (!canvas) return
     let engine
     try {
-      engine = new Engine(canvas, settings)
+      engine = new Engine(canvas, settingsRef.current)
     } catch {
-      // WebGL 初始化失败：给出友好提示而不是黑屏。
       setGlError(true)
       return
     }
@@ -58,7 +132,7 @@ export default function V2App() {
     ;(async () => {
       const { createWorld } = await import('./world/index.js')
       if (cancelled) return
-      world = createWorld(engine, settings, {
+      world = createWorld(engine, settingsRef.current, {
         onPrompt: setPrompt,
         onCaption: showCaption,
         onNote: content => {
@@ -87,13 +161,10 @@ export default function V2App() {
       })
       worldRef.current = world
       window.__v2World = world
-      if (mode === 'intro') {
-        world.startIntro()
-        // 世界加载期间就点了跳过：立即执行
-        if (pendingSkip.current) {
-          pendingSkip.current = false
-          world.skipIntro()
-        }
+      applyMode(modeRef.current)
+      if (modeRef.current === 'intro' && pendingSkip.current) {
+        pendingSkip.current = false
+        world.skipIntro()
       }
     })()
     return () => {
@@ -105,15 +176,11 @@ export default function V2App() {
       delete window.__v2World
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, showCaption])
+  }, [gen, applyMode, showCaption])
 
-  // 模式驱动的暂停语义：暂停冻结渲染与声音；查看物品只冻结操作，雨声继续。
-  // 任何非探索模式都主动释放指针锁定，避免鼠标被画布捕获无法操作界面。
   useEffect(() => {
-    engineRef.current?.setPaused(mode === 'paused' || glError)
-    worldRef.current?.setPaused(mode !== 'explore', { suspendAudio: mode === 'paused' })
-    if (mode !== 'explore') document.exitPointerLock?.()
-  }, [mode, glError])
+    applyMode(mode)
+  }, [mode, glError, gen, applyMode])
 
   useEffect(() => {
     const onChange = () => setLocked(!!document.pointerLockElement)
@@ -125,10 +192,28 @@ export default function V2App() {
   useEffect(() => {
     const suspend = () => setMode(m => (m === 'explore' ? 'paused' : m))
     window.addEventListener('blur', suspend)
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) suspend()
-    })
-    return () => window.removeEventListener('blur', suspend)
+    const onVis = () => { if (document.hidden) suspend() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.removeEventListener('blur', suspend)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [])
+
+  const skipIntro = useCallback(() => {
+    if (worldRef.current) worldRef.current.skipIntro()
+    else pendingSkip.current = true
+  }, [])
+
+  const resume = useCallback(() => {
+    setMode('explore')
+    if (!isTouch) worldRef.current?.requestLock()
+  }, [])
+
+  const closeNote = useCallback(() => {
+    setNote(null)
+    setMode('explore')
+    if (!isTouch) worldRef.current?.requestLock()
   }, [])
 
   // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回；开场时 Esc/空格跳过。
@@ -156,34 +241,18 @@ export default function V2App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const skipIntro = () => {
-    if (worldRef.current) worldRef.current.skipIntro()
-    else pendingSkip.current = true
-  }
-
-  const resume = () => {
-    setMode('explore')
-    if (!isTouch) worldRef.current?.requestLock()
-  }
-
-  const closeNote = () => {
-    setNote(null)
-    setMode('explore')
-    if (!isTouch) worldRef.current?.requestLock()
-  }
-
   const backToMenu = () => {
     document.exitPointerLock?.()
     setMode('menu')
+    setMenuView('title')
     setNote(null)
+    setInspect(null)
     setPrompt(null)
     setCaption(null)
-    setGlError(false)
+    setGen(g => g + 1)
   }
 
   const retryGl = () => window.location.reload()
-
-  const qualityIndex = QUALITY_ORDER.indexOf(settings.quality)
 
   const perform = () => {
     worldRef.current?.perform()
@@ -222,31 +291,26 @@ export default function V2App() {
         </>
       )}
 
-      {started && !glError && mode === 'explore' && (
-        <div className={`v2-crosshair ${isTouch ? 'v2-crosshair-touch' : ''}`} aria-hidden="true" />
-      )}
-
-      {mode === 'explore' && !!prompt && (
-        <div className="v2-prompt">
-          <span className="v2-prompt-key">{isTouch ? '触摸' : 'E'}</span>
-          <span>{prompt}</span>
-        </div>
-      )}
-
-      {mode === 'explore' && !!prompt && isTouch && (
-        <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>
-      )}
-
-      {mode === 'explore' && !!caption && (
-        <div className="v2-caption">{caption}</div>
-      )}
-
-      {mode === 'explore' && isTouch && (
-        <button type="button" className="v2-pause-btn" onClick={() => setMode('paused')}>暂停</button>
-      )}
-
-      {mode === 'explore' && !isTouch && !locked && !glError && (
-        <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
+      {mode === 'explore' && (
+        <>
+          <div className={`v2-crosshair ${isTouch ? 'v2-crosshair-touch' : ''}`} aria-hidden="true" />
+          {!!prompt && (
+            <div className="v2-prompt">
+              <span className="v2-prompt-key">{isTouch ? '触摸' : 'E'}</span>
+              <span>{prompt}</span>
+            </div>
+          )}
+          {!!prompt && isTouch && (
+            <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>
+          )}
+          {!!caption && <div className="v2-caption">{caption}</div>}
+          {isTouch && (
+            <button type="button" className="v2-pause-btn" onClick={() => setMode('paused')}>暂停</button>
+          )}
+          {!isTouch && !locked && !glError && (
+            <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
+          )}
+        </>
       )}
 
       {mode === 'inspect' && inspect && (
@@ -276,87 +340,46 @@ export default function V2App() {
             <h2>调查暂停</h2>
             <p className="v2-panel-sub">窗外的雨还在下。</p>
             <button type="button" className="v2-primary" onClick={resume}>继续调查</button>
-            <div className="v2-setting">
-              <label>画质</label>
-              <button
-                type="button"
-                onClick={() => updateSettings({ quality: QUALITY_ORDER[(qualityIndex + 1) % QUALITY_ORDER.length] })}
-              >{QUALITY[settings.quality].label}</button>
-            </div>
-            <div className="v2-setting">
-              <label>镜头速度</label>
-              <input
-                type="range" min="0.4" max="2" step="0.1" value={settings.sensitivity}
-                onChange={event => updateSettings({ sensitivity: Number(event.target.value) })}
-              />
-            </div>
-            <div className="v2-setting">
-              <label>音量</label>
-              <input
-                type="range" min="0" max="1" step="0.05" value={settings.volume}
-                onChange={event => updateSettings({ volume: Number(event.target.value) })}
-              />
-            </div>
-            <div className="v2-setting">
-              <label>闪电</label>
-              <button
-                type="button"
-                onClick={() => updateSettings({ lightning: !settings.lightning })}
-              >{settings.lightning ? '开' : '关'}</button>
-            </div>
-            <div className="v2-setting">
-              <label>动态效果</label>
-              <button
-                type="button"
-                onClick={() => updateSettings({ motion: settings.motion === 'full' ? 'reduced' : 'full' })}
-              >{settings.motion === 'full' ? '标准' : '减弱'}</button>
-            </div>
+            <SettingsRows settings={settings} onChange={updateSettings} />
             <button type="button" className="v2-ghost" onClick={backToMenu}>返回主菜单</button>
           </div>
         </div>
       )}
 
-      {mode === 'menu' && (
-        <div className="v2-overlay v2-menu">
-          <div className="v2-panel">
-            <p className="v2-badge">2.0 开发预览 · 第一阶段</p>
-            <h1 className="v2-title">雨痕簿</h1>
-            <p className="v2-slogan">被删除的雨夜</p>
-            <p className="v2-desc">
-              2022 年 8 月 16 日深夜，旧气象站拆除前夜。
-              窗外暴雨倾盆，而档案里的这一天，降水量为零。
+      {mode === 'menu' && !glError && (
+        <div className="v2-title-screen">
+          <div className="v2-title-block">
+            <p className="v2-eyebrow">临川 · 旧气象站 · 拆迁前夜</p>
+            <h1 className="v2-title-big">雨痕簿</h1>
+            <div className="v2-title-rule" />
+            <p className="v2-title-sub">被删除的雨夜</p>
+            <p className="v2-title-time">
+              调查时间：2022 年 8 月 16 日深夜
+              <br />
+              案发时间：2003 年 8 月 17 日
             </p>
-            <button type="button" className="v2-primary" onClick={() => setMode('intro')}>
-              进入旧气象站
-            </button>
-            <div className="v2-setting">
-              <label>画质</label>
-              <button
-                type="button"
-                onClick={() => updateSettings({ quality: QUALITY_ORDER[(qualityIndex + 1) % QUALITY_ORDER.length] })}
-              >{QUALITY[settings.quality].label}</button>
+            <div className="v2-title-actions">
+              <button type="button" className="v2-enter" onClick={() => setMode('intro')}>
+                进入旧气象站
+              </button>
+              <button type="button" className="v2-link" onClick={() => setMenuView(v => (v === 'settings' ? 'title' : 'settings'))}>
+                设置
+              </button>
+              <a className="v2-link v2-link-dim" href="./index.html">1.0 档案版</a>
             </div>
-            <div className="v2-setting">
-              <label>镜头速度</label>
-              <input
-                type="range" min="0.4" max="2" step="0.1" value={settings.sensitivity}
-                onChange={event => updateSettings({ sensitivity: Number(event.target.value) })}
-              />
-            </div>
-            <div className="v2-setting">
-              <label>音量</label>
-              <input
-                type="range" min="0" max="1" step="0.05" value={settings.volume}
-                onChange={event => updateSettings({ volume: Number(event.target.value) })}
-              />
-            </div>
-            <p className="v2-hint">
-              {isTouch
-                ? '左侧拖动移动，右侧滑动观察，靠近物件时点击「查看」。'
-                : 'WASD 移动，鼠标观察，靠近物件按 E 查看，Esc 暂停。'}
-            </p>
-            <a className="v2-back" href="./index.html">返回 1.0 档案版</a>
           </div>
+          {menuView === 'settings' && (
+            <div className="v2-settings-panel">
+              <h2>设置</h2>
+              <SettingsRows settings={settings} onChange={updateSettings} />
+              <button type="button" className="v2-ghost" onClick={() => setMenuView('title')}>返回</button>
+            </div>
+          )}
+          <p className="v2-title-foot">
+            {isTouch
+              ? '左侧拖动移动 · 右侧滑动观察 · 靠近物件点「查看」'
+              : 'WASD 移动 · 鼠标观察 · E 交互 · Esc 暂停'}
+          </p>
         </div>
       )}
     </div>

@@ -66,6 +66,7 @@ export class IntroCinematic {
   }
 
   start() {
+    if (this.active) return
     this.active = true
     this.finished = false
     this.time = 0

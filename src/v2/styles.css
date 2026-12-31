@@ -46,29 +46,33 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: rgba(10, 20, 22, 0.72);
-  border: 1px solid rgba(245, 242, 223, 0.22);
-  backdrop-filter: blur(6px);
+  gap: 9px;
+  padding: 4px 8px;
+  background: transparent;
+  border: none;
   font-size: 15px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
   pointer-events: none;
-  animation: v2-arrive 0.25s ease-out;
+  animation: v2-prompt-in 0.22s ease-out;
 }
 
 .v2-prompt-key {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
+  min-width: 22px;
+  height: 22px;
   padding: 0 6px;
-  border-radius: 6px;
-  background: rgba(245, 242, 223, 0.16);
-  border: 1px solid rgba(245, 242, 223, 0.35);
-  font-size: 13px;
+  border-radius: 5px;
+  background: rgba(245, 242, 223, 0.14);
+  border: 1px solid rgba(245, 242, 223, 0.38);
+  font-size: 12px;
+}
+
+@keyframes v2-prompt-in {
+  from { opacity: 0; transform: translate(-50%, 5px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .v2-caption {
@@ -408,4 +412,151 @@
 @media (max-width: 480px) {
   .v2-panel { padding: 24px 22px 20px; }
   .v2-title { font-size: 42px; }
+}
+
+/* ---------- 电影片头式主菜单 ---------- */
+
+.v2-title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 7vw;
+  background: linear-gradient(90deg, rgba(3, 8, 10, 0.88) 0%, rgba(3, 8, 10, 0.5) 40%, rgba(3, 8, 10, 0) 68%);
+}
+
+.v2-title-block {
+  max-width: 470px;
+  animation: v2-arrive 0.6s ease-out;
+}
+
+.v2-eyebrow {
+  margin: 0 0 20px;
+  font-size: 12px;
+  letter-spacing: 0.42em;
+  color: rgba(245, 242, 223, 0.55);
+}
+
+.v2-title-big {
+  margin: 0;
+  font-family: 'Ma Shan Zheng', 'PingFang SC', serif;
+  font-weight: 400;
+  font-size: clamp(64px, 9vw, 104px);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: #f5f2df;
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.65);
+}
+
+.v2-title-rule {
+  width: 76px;
+  height: 1px;
+  margin: 24px 0 16px;
+  background: linear-gradient(90deg, #d8b46a, transparent);
+}
+
+.v2-title-sub {
+  margin: 0 0 28px;
+  font-size: 17px;
+  letter-spacing: 0.58em;
+  color: #d8b46a;
+}
+
+.v2-title-time {
+  margin: 0 0 36px;
+  font-size: 13px;
+  line-height: 2;
+  letter-spacing: 0.12em;
+  color: rgba(245, 242, 223, 0.66);
+}
+
+.v2-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.v2-enter {
+  padding: 14px 34px;
+  border: none;
+  border-radius: 4px;
+  background: linear-gradient(150deg, #d8b46a, #b98f45);
+  color: #221a0e;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.v2-enter:active { transform: translateY(1px); }
+
+.v2-link {
+  padding: 4px 0;
+  border: none;
+  border-bottom: 1px solid rgba(245, 242, 223, 0.28);
+  background: none;
+  color: rgba(245, 242, 223, 0.82);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.v2-link-dim {
+  color: rgba(245, 242, 223, 0.42);
+  border-color: rgba(245, 242, 223, 0.14);
+}
+
+.v2-title-foot {
+  position: absolute;
+  left: 7vw;
+  bottom: 22px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: rgba(245, 242, 223, 0.38);
+}
+
+.v2-settings-panel {
+  position: absolute;
+  right: 6vw;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(330px, 86vw);
+  padding: 26px 28px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 242, 223, 0.16);
+  background: rgba(10, 20, 22, 0.86);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  animation: v2-arrive 0.3s ease-out;
+}
+
+.v2-settings-panel h2 {
+  margin: 0 0 18px;
+  font-family: 'Ma Shan Zheng', serif;
+  font-weight: 400;
+  font-size: 26px;
+}
+
+@media (max-width: 640px) {
+  .v2-title-screen {
+    justify-content: flex-end;
+    padding: 0 28px 92px;
+    background: linear-gradient(0deg, rgba(3, 8, 10, 0.93) 0%, rgba(3, 8, 10, 0.55) 45%, rgba(3, 8, 10, 0) 78%);
+  }
+  .v2-title-block { max-width: none; }
+  .v2-title-big { font-size: 62px; }
+  .v2-title-sub { letter-spacing: 0.44em; margin-bottom: 20px; }
+  .v2-title-time { margin-bottom: 24px; }
+  .v2-title-actions { flex-wrap: wrap; gap: 16px 22px; }
+  .v2-settings-panel {
+    right: 50%;
+    top: 42%;
+    transform: translate(50%, -50%);
+  }
+  .v2-title-foot { display: none; }
 }

@@ -15,6 +15,10 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()) })
   await page.goto(server.resolvedUrls.local[0] + 'v2.html')
 
+  // 主菜单背景即动态 3D 办公室：未进入前渲染循环已在出帧
+  await page.waitForFunction(() => window.__v2Stats?.frames > 20, null, { timeout: 30000 })
+  await page.getByText('进入旧气象站').waitFor({ timeout: 5000 })
+
   await page.getByRole('button', { name: /进入旧气象站/ }).click()
   // 开场演出：黑幕与跳过按钮出现，渲染在跑；跳过应落到电话前的合法站位
   await page.waitForFunction(() => document.body.innerText.includes('跳过开场'), null, { timeout: 15000 })
