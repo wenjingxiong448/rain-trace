@@ -5,7 +5,7 @@ import { Tool } from './Atmosphere.jsx'
 import './desk.css'
 
 function Index({ game, selected, choose }) {
-  const [scope, setScope] = useState(String(game.ch))
+  const [scope, setScope] = useState(chapters[game.ch].files.length ? String(game.ch) : 'all')
   const [query, setQuery] = useState('')
   const unlocked = files.filter(f => f.ch <= game.ch)
   const list = unlocked.filter(f => {
@@ -63,8 +63,8 @@ function Page({ game, update, selected, choose }) {
 }
 
 export default function Desk({ game, update, children }) {
-  const selected = game.page
-  const [tab, switchTab] = useState(1)
+  const selected = game.page ?? files[0].id
+  const [tab, switchTab] = useState(game.stage === 'report' ? 2 : 1)
   function choose(id) {
     update({ page: id, read: game.read.includes(id) ? game.read : [...game.read, id] })
     switchTab(1)
@@ -74,6 +74,6 @@ export default function Desk({ game, update, children }) {
     <Page key={selected} game={game} update={update} selected={selected} choose={choose}/>
     <section className="deduction">{children(choose)}</section>
     <nav className="mobile-tabs">{[Archive,FileText,BookOpen].map((Icon,i) =>
-      <button key={i} aria-pressed={tab === i} onClick={() => switchTab(i)}><Icon size={18}/>{['案卷','原件','校对'][i]}</button>)}</nav>
+      <button key={i} aria-pressed={tab === i} onClick={() => switchTab(i)}><Icon size={18}/>{['案卷','原件',game.stage === 'report' ? '签发' : '校对'][i]}</button>)}</nav>
   </main>
 }

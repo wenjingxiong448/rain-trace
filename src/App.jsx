@@ -6,6 +6,7 @@ import { Cover, Scene } from './components/Scenes.jsx'
 import Dialog from './components/Dialog.jsx'
 import Desk from './components/Desk.jsx'
 import Puzzle from './components/Puzzle.jsx'
+import { End, Report } from './components/Report.jsx'
 import { Gallery, Notebook, Saves } from './components/Notebook.jsx'
 import { advance, chapters, fresh } from './game.js'
 import { readSlot, writeSlot } from './storage.js'
@@ -55,6 +56,12 @@ export default function App() {
   function update(changes) { setGame(s => ({ ...s, ...changes })) }
   function sound(n) { setRain(n); changeVolume(n) }
   function confirm(message, action) { setAsk({ message, action }) }
+  function sign(ending) {
+    confirm('将这份校样交付印刷？原始材料仍保留在案卷中。', () => {
+      collect(current => [...new Set([...current, ending])])
+      update({ stage: 'ending', ending })
+    })
+  }
   function load(data) {
     setGame(data.game)
     collect(current => [...new Set([...current, ...data.collection])])
@@ -74,7 +81,7 @@ export default function App() {
     <River motion={motion}/>
     {!playing ? <Cover game={game} open={open} resume={() => play(true)} start={start} controls={controls}/> : <>
       <header className="game-head">
-        <button className="mini-logo" onClick={() => play(false)} aria-label="回到标题">雨痕簿</button>
+        <button className="mini-logo" onClick={() => play(false)} aria-label="雨痕簿主菜单">雨痕簿</button>
         <span className="chapter-label">{ch.number}<span> · {ch.title}</span></span>
         <nav className="tools" aria-label="调查工具">
           <Tool name="调查笔记" icon={BookOpen} onClick={() => open('book')}/>
@@ -85,9 +92,10 @@ export default function App() {
         </nav>
       </header>
       {['intro','result','outro'].includes(stage) && <Scene key={stage} game={game} next={() => setGame(advance)}/>}
-      {stage === 'desk' && <Desk key={run} game={game} update={update}>
-        {choose => <Puzzle game={game} update={update} choose={choose}/>}
+      {(stage === 'desk' || stage === 'report') && <Desk key={run} game={game} update={update}>
+        {choose => stage === 'report' ? <Report game={game} choose={choose} sign={sign}/> : <Puzzle game={game} update={update} choose={choose}/>}
       </Desk>}
+      {stage === 'ending' && <End game={game} revise={() => update({ stage: 'report', ending: null })} home={() => play(false)}/>}
     </>}
     {error && <div role="alert" className="warning">本机存档异常，请导出进度备份。</div>}
     {panel && <Dialog title={panels[panel]} close={() => open(null)}>

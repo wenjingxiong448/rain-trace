@@ -24,6 +24,7 @@ export async function check(fn) {
 
 export async function snapshot(page, name) {
   await page.evaluate(() => document.fonts.ready)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.animationName === 'arrive').map(a => a.finished)))
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), `横向溢出: ${name}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, `${name}.png`) })
 }

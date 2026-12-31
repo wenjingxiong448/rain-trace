@@ -1,5 +1,6 @@
 .puzzle { padding: 7px 5px 26px; }
 .puzzle h2 { font: bold 20px/1.55 var(--song); margin: 14px 0 22px; }
+.puzzle h3 { font: 16px var(--song); color: #eeb791; margin: 18px 0 12px; }
 .puzzle .eyebrow { font: 20px var(--brush); }
 .refs { display: flex; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 18px; }
 .reference, .reset, .read { display: flex; gap: 5px; align-items: center; font-size: 14px; color: #c2dacf; padding: 5px 0; }

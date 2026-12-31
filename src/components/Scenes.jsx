@@ -35,6 +35,6 @@ export function Scene({ game, next }) {
     <h1>{title}</h1>
     <div className="location">{result ? task.question : ch.place}</div>
     <div className="prose">{lines.map((line,i) => <p key={i}>{line}</p>)}</div>
-    <button className="action" onClick={next}>{intro ? game.ch ? '翻开案卷' : '打开档案箱' : result ? '继续' : '下一章'} <ChevronRight size={18}/></button>
+    <button className="action" onClick={next}>{intro ? !ch.tasks.length ? '起草报告' : game.ch ? '翻开案卷' : '打开档案箱' : result ? '继续' : '下一章'} <ChevronRight size={18}/></button>
   </main>
 }
