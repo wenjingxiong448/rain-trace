@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { Archive, Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, FileText, FlipHorizontal2, Search, Umbrella } from 'lucide-react'
+import { Archive, Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, FileText, FlipHorizontal2, Map, Search, Umbrella } from 'lucide-react'
 import { catalog, chapters, files, marks } from '../game.js'
 import { Tool } from './Atmosphere.jsx'
+import Atlas from './Atlas.jsx'
+import Dialog from './Dialog.jsx'
 import './desk.css'
 
 function Index({ game, selected, choose }) {
+  const [map, showMap] = useState(false)
   const [scope, setScope] = useState(chapters[game.ch].files.length ? String(game.ch) : 'all')
   const [query, setQuery] = useState('')
   const unlocked = files.filter(f => f.ch <= game.ch)
@@ -14,7 +17,10 @@ function Index({ game, selected, choose }) {
     return scope === 'all' || scope === String(f.ch)
   })
   return <aside className="file-index">
-    <div className="index-title row space"><h2>案卷目录</h2><small>已阅 {game.read.length} / {unlocked.length}</small></div>
+    <div className="index-title row space"><h2>案卷目录</h2><small>{game.read.length} / {unlocked.length}</small><Tool name="临川地图" icon={Map} onClick={() => showMap(true)}/></div>
+    {map && <Dialog title="临川 · 调查地图" close={() => showMap(false)}>
+      <Atlas game={game} choose={id => { setScope(String(catalog[id].ch)); setQuery(''); showMap(false); choose(id) }}/>
+    </Dialog>}
     <select aria-label="切换案卷" value={query ? 'all' : scope} onChange={e => { setQuery(''); setScope(e.target.value) }}>
       {chapters.slice(0,game.ch + 1).map((c,i) => c.files.length > 0 && <option key={i} value={i}>{c.number} · {c.title}</option>)}
       <option value="all">全部档案</option><option value="pins">书签</option>
