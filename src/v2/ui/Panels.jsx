@@ -194,7 +194,7 @@ export function EndingPanel({ onReturn, onReplay, onMenu }) {
         <p className="v2-ending-kicker">序章《最后一箱档案》· 完</p>
         <h2 className="v2-ending-title">第一章</h2>
         <p className="v2-ending-sub">桥洞没有积水</p>
-        <p className="v2-ending-desc">照片里的水是真的。可它和北坡的 0.0 毫米，说的并不是同一件事。</p>
+        <p className="v2-ending-desc">来电、年报、广播和照片都看过了。它们说的是不是同一件事，还没有答案。</p>
         <div className="v2-ending-actions">
           <button type="button" className="v2-enter" onClick={onReturn}>返回办公室</button>
           <button type="button" className="v2-link" onClick={onReplay}>重看这段</button>

@@ -63,6 +63,7 @@ export default function V2App() {
   const [reconPhase, setReconPhase] = useState(null)
   const [saveInfo, setSaveInfo] = useState({ exists: false, source: 'empty', state: null, checked: false })
   const [confirmNew, setConfirmNew] = useState(false)
+  const [clearError, setClearError] = useState(null)
   const [locked, setLocked] = useState(false)
   const [glError, setGlError] = useState(false)
 
@@ -317,8 +318,13 @@ export default function V2App() {
   }
 
   const startNew = async () => {
+    const res = await clearSave()
+    if (!res.ok) {
+      setClearError(res.error || '未知原因')
+      return
+    }
+    setClearError(null)
     setConfirmNew(false)
-    await clearSave()
     worldRef.current?.prologue?.reset()
     setMode('intro')
   }
@@ -420,6 +426,10 @@ export default function V2App() {
           <div className="v2-inspect-bar">
             <span className="v2-inspect-title">{inspect.title}</span>
             <span className="v2-inspect-hint">{isTouch ? '单指旋转 · 放回' : '拖动旋转 · 滚轮缩放 · Esc 放回'}</span>
+          </div>
+          <div className="v2-inspect-zoom">
+            <button type="button" onClick={() => worldRef.current?.inspectZoom(160)}>缩小</button>
+            <button type="button" onClick={() => worldRef.current?.inspectZoom(-160)}>放大</button>
           </div>
           {prologue?.inspectAction && (
             <button type="button" className="v2-inspect-action" onClick={() => worldRef.current?.prologue.runInspectAction()}>
@@ -531,8 +541,9 @@ export default function V2App() {
                 <p>开始新调查会覆盖现有进度，确定吗？</p>
                 <div className="v2-confirm-actions">
                   <button type="button" className="v2-primary" onClick={startNew}>确认覆盖并开始</button>
-                  <button type="button" className="v2-ghost" onClick={() => setConfirmNew(false)}>取消</button>
+                  <button type="button" className="v2-ghost" onClick={() => { setConfirmNew(false); setClearError(null) }}>取消</button>
                 </div>
+                {clearError && <p className="v2-save-warn">清理旧存档失败：{clearError}。旧进度已保留，请重试或检查浏览器存储权限。</p>}
               </div>
             )}
           </div>

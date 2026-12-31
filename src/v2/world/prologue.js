@@ -234,6 +234,18 @@ export function createPrologue({ station, props, audio, controls, inspect, handl
     Object.assign(state.devices, saved.devices)
     state.devices.clips = { ...saved.devices.clips }
     state.seq = saved.seq
+    // 恢复折角、夹层照片与桌面照片的可视状态，与事实严格一致
+    if (state.facts.cornerPeeled) {
+      props.flap.rotation.x = Math.PI / 2 - 1.95
+      props.flap.rotation.y = 0.25
+      props.innerPhoto.visible = !state.facts.photoTaken
+    } else {
+      props.flap.rotation.x = Math.PI / 2
+      props.flap.rotation.y = 0
+      props.innerPhoto.visible = false
+    }
+    peelT = state.facts.cornerPeeled ? 1.2 : -1
+    extractT = -1
     station.setLamp(state.devices.lampOn)
     inspect.setPowered(state.devices.lampOn)
     station.state.radioOn = state.devices.radioOn
@@ -264,6 +276,22 @@ export function createPrologue({ station, props, audio, controls, inspect, handl
     lockState = false
     ringCount = 0
     ringTimer = 2.0
+    peelT = -1
+    extractT = -1
+    props.flap.rotation.x = Math.PI / 2
+    props.flap.rotation.y = 0
+    props.innerPhoto.visible = false
+    props.innerPhoto.position.z = 0
+    props.innerPhoto.position.y = 0.0075
+    props.innerPhoto.rotation.x = 0
+    props.setPhotoOnDesk(false)
+    props.setTapeIn(false)
+    props.setPower({ lamp: false, fan: false, monitor: false })
+    station.setLamp(true)
+    inspect.setPowered(true)
+    station.state.radioOn = false
+    station.setRadioDial(false)
+    audio.setHum(false)
     push(true)
   }
 

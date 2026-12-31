@@ -381,6 +381,16 @@ export class SoundScape {
     }
   }
 
+  // 开发/验收用：把最终输出接到 MediaStream（供录制音频核验）
+  createAudioTap() {
+    if (!this.ctx || !this.suspender) return null
+    if (!this.tapNode) {
+      this.tapNode = this.ctx.createMediaStreamDestination()
+      this.suspender.connect(this.tapNode)
+    }
+    return this.tapNode.stream
+  }
+
   dispose() {
     if (this.ctx) {
       try { this.ctx.close() } catch { /* 已关闭时可忽略 */ }

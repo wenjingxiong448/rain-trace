@@ -229,6 +229,9 @@ export function createWorld(engine, settings, handlers) {
       intro.skip()
     },
     endInspect,
+    inspectZoom(delta) {
+      if (inspect.active) inspect.zoom(delta)
+    },
     endReconstruct() {
       if (reconstruct.active) reconstruct.stop()
       engine.renderOverride = null
