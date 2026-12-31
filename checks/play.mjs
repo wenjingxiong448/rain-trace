@@ -28,6 +28,16 @@ await check(async page => {
     for (const entry of entries) {
       await tab('案卷')
       await entry.click()
+      if (await button('试听播出带').isVisible()) {
+        await click('试听播出带')
+        await click('停止试听')
+      }
+      if (await button('下一张底片').isVisible()) {
+        await click('下一张底片')
+        await snap('film')
+        await click('下一张底片')
+        await click('上一张底片')
+      }
       if (await button('翻看背面').isVisible()) await click('翻看背面')
     }
     for (const [n, answer] of steps.entries()) {

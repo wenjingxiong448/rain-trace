@@ -4,6 +4,7 @@ import { catalog, chapters, files, marks } from '../game.js'
 import { Tool } from './Atmosphere.jsx'
 import Atlas from './Atlas.jsx'
 import Dialog from './Dialog.jsx'
+import Artifact from './Artifacts.jsx'
 import './desk.css'
 
 function Index({ game, selected, choose }) {
@@ -54,6 +55,7 @@ function Page({ game, update, selected, choose }) {
       </div>
       <h2>{file.title}{back && ' · 背面'}</h2>
       <div className="author row space"><span>{file.author}</span><span>{file.time}</span></div>
+      {!back && <Artifact id={file.id}/>}
       <div className="transcript">{back ? file.back : file.body}</div>
       <footer className="row space">
         <span className="stamp">存　查</span><span>LC / 07 — {String(index + 1).padStart(2,'0')}</span>

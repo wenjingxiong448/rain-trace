@@ -1,0 +1,8 @@
+.tape,.film { margin-top: 18px; padding: 8px; color: #eee7d2; background: #253330; box-shadow: 1px 2px 4px #52483566; }
+.tape .wave { flex: 1; display: flex; height: 42px; align-items: center; gap: 1px; }
+.wave i { flex: 1; min-width: 0; }
+.tape span { width: 49px; }
+.film { padding-bottom: 0; }
+.film canvas { width: 100%; display: block; image-rendering: pixelated; }
+.folio :is(.film,.tape) .tool { color: #fbe4c7; margin: 0; }
+.folio :is(.film,.tape) .tool:hover:not(:disabled) { color: white; background: #ffffff22; }
