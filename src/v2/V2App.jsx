@@ -54,6 +54,10 @@ export default function V2App() {
   const engineRef = useRef(null)
   const worldRef = useRef(null)
   const captionTimer = useRef(0)
+  const captionDeadline = useRef(0)
+  const captionRemain = useRef(0)
+  const resumeModeRef = useRef('explore')
+  const lastVeil = useRef(1)
   const veilRef = useRef(null)
   const pendingSkip = useRef(false)
   const [mode, setMode] = useState('menu')
@@ -86,7 +90,22 @@ export default function V2App() {
   const showCaption = useCallback(text => {
     setCaption(text)
     clearTimeout(captionTimer.current)
-    captionTimer.current = setTimeout(() => setCaption(null), 4200)
+    captionDeadline.current = performance.now() + 4200
+    captionTimer.current = setTimeout(() => {
+      captionTimer.current = 0
+      setCaption(null)
+    }, 4200)
+  }, [])
+
+  // 暂停入口：记录暂停前的模式，恢复时回到原状态与原时刻。
+  const pauseGame = useCallback(() => {
+    setMode(m => {
+      if (m === 'explore' || m === 'intro' || m === 'inspect') {
+        resumeModeRef.current = m
+        return 'paused'
+      }
+      return m
+    })
   }, [])
 
   // 按模式把状态应用到世界；世界异步创建完成与模式切换时都会调用。
@@ -151,6 +170,7 @@ export default function V2App() {
           if (!isTouch) worldRef.current?.requestLock()
         },
         onVeil: alpha => {
+          lastVeil.current = alpha
           if (veilRef.current) veilRef.current.style.opacity = String(alpha)
         },
         onIntroDone: () => {
@@ -182,15 +202,34 @@ export default function V2App() {
     applyMode(mode)
   }, [mode, glError, gen, applyMode])
 
+  // 字幕计时随暂停冻结：暂停时记下剩余时间，恢复后按剩余时间继续。
+  useEffect(() => {
+    if (mode === 'paused') {
+      if (captionTimer.current) {
+        clearTimeout(captionTimer.current)
+        captionTimer.current = 0
+        captionRemain.current = Math.max(0, captionDeadline.current - performance.now())
+      }
+    } else if (captionRemain.current > 0) {
+      const remain = captionRemain.current
+      captionRemain.current = 0
+      captionDeadline.current = performance.now() + remain
+      captionTimer.current = setTimeout(() => {
+        captionTimer.current = 0
+        setCaption(null)
+      }, remain)
+    }
+  }, [mode])
+
   useEffect(() => {
     const onChange = () => setLocked(!!document.pointerLockElement)
     document.addEventListener('pointerlockchange', onChange)
     return () => document.removeEventListener('pointerlockchange', onChange)
   }, [])
 
-  // 失焦或切换标签时自动暂停。
+  // 失焦或切换标签时，探索/片头/检查一律暂停到原状态。
   useEffect(() => {
-    const suspend = () => setMode(m => (m === 'explore' ? 'paused' : m))
+    const suspend = () => pauseGame()
     window.addEventListener('blur', suspend)
     const onVis = () => { if (document.hidden) suspend() }
     document.addEventListener('visibilitychange', onVis)
@@ -198,7 +237,7 @@ export default function V2App() {
       window.removeEventListener('blur', suspend)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [])
+  }, [pauseGame])
 
   const skipIntro = useCallback(() => {
     if (worldRef.current) worldRef.current.skipIntro()
@@ -206,8 +245,9 @@ export default function V2App() {
   }, [])
 
   const resume = useCallback(() => {
-    setMode('explore')
-    if (!isTouch) worldRef.current?.requestLock()
+    const target = resumeModeRef.current || 'explore'
+    setMode(target)
+    if (target === 'explore' && !isTouch) worldRef.current?.requestLock()
   }, [])
 
   const closeNote = useCallback(() => {
@@ -216,10 +256,11 @@ export default function V2App() {
     if (!isTouch) worldRef.current?.requestLock()
   }, [])
 
-  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回；开场时 Esc/空格跳过。
+  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回；
+  // 开场时 Esc 暂停、空格跳过（暂停与跳过互不冲突）。
   useEffect(() => {
     const onKey = event => {
-      if (mode === 'intro' && (event.code === 'Escape' || event.code === 'Space')) {
+      if (mode === 'intro' && event.code === 'Space') {
         skipIntro()
         return
       }
@@ -228,8 +269,8 @@ export default function V2App() {
         if (mode === 'inspect') {
           if (inspect) worldRef.current?.endInspect()
           else closeNote()
-        } else if (mode === 'explore') setMode('paused')
-        else if (mode === 'paused' && !note) resume()
+        } else if (mode === 'explore' || mode === 'intro') pauseGame()
+        else if (mode === 'paused') resume()
       }
       if (event.code === 'KeyE') {
         if (event.repeat) return
@@ -283,10 +324,11 @@ export default function V2App() {
 
       {mode === 'intro' && !glError && (
         <>
-          <div ref={veilRef} className="v2-intro-veil" style={{ opacity: 1 }} aria-hidden="true" />
-          <button type="button" className="v2-skip-intro" onClick={skipIntro}>
-            跳过开场 ›
-          </button>
+          <div ref={veilRef} className="v2-intro-veil" style={{ opacity: lastVeil.current }} aria-hidden="true" />
+          <div className="v2-intro-actions">
+            <button type="button" className="v2-skip-intro" onClick={pauseGame}>暂停</button>
+            <button type="button" className="v2-skip-intro" onClick={skipIntro}>跳过开场 ›</button>
+          </div>
           <p className="v2-intro-tip">雨夜 · 旧气象站</p>
         </>
       )}
@@ -303,14 +345,17 @@ export default function V2App() {
           {!!prompt && isTouch && (
             <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>
           )}
-          {!!caption && <div className="v2-caption">{caption}</div>}
           {isTouch && (
-            <button type="button" className="v2-pause-btn" onClick={() => setMode('paused')}>暂停</button>
+            <button type="button" className="v2-pause-btn" onClick={() => pauseGame()}>暂停</button>
           )}
           {!isTouch && !locked && !glError && (
             <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
           )}
         </>
+      )}
+
+      {(mode === 'explore' || mode === 'paused') && !!caption && (
+        <div className="v2-caption">{caption}</div>
       )}
 
       {mode === 'inspect' && inspect && (

@@ -10,9 +10,14 @@ export class SoundScape {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
     const ctx = this.ctx = new Ctx()
+    // 双增益结构：master 只受用户音量控制，suspender 只受暂停控制——
+    // 暂停中改音量不会让声音漏出来。
     this.master = ctx.createGain()
     this.master.gain.value = this.volume
-    this.master.connect(ctx.destination)
+    this.suspender = ctx.createGain()
+    this.suspender.gain.value = 1
+    this.master.connect(this.suspender)
+    this.suspender.connect(ctx.destination)
     this.noise = this.makeNoise(2.5)
   }
 
@@ -73,10 +78,16 @@ export class SoundScape {
     if (this.master) this.setChainLevel(this.master, volume, 0.15)
   }
 
-  // 暂停时静音淡出，恢复后淡入。
+  // 暂停时关闭静音门（淡出），恢复后淡入；与音量互不影响。
   setSuspended(paused) {
-    if (!this.master) return
-    this.setChainLevel(this.master, paused ? 0 : this.volume, 0.2)
+    if (!this.suspender) return
+    this.setChainLevel(this.suspender, paused ? 0 : 1, 0.18)
+  }
+
+  // 当前实际输出增益（供测试与调试核验暂停静音）
+  getOutputGain() {
+    if (!this.suspender || !this.master) return 0
+    return this.suspender.gain.value * this.master.gain.value
   }
 
   setRadio(on) {
