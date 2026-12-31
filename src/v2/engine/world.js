@@ -8,6 +8,7 @@ export class Engine {
     this.disposed = false
     this.paused = false
     this.updatables = []
+    this.overlayRender = null
     this.stats = { frames: 0 }
     this.listeners = {}
     window.__v2Stats = this.stats
@@ -78,6 +79,7 @@ export class Engine {
     this.stats.pixelRatio = this.renderer.getPixelRatio()
     this.stats.shadowMapEnabled = this.renderer.shadowMap.enabled
     this.renderer.render(this.scene, this.camera)
+    if (this.overlayRender) this.overlayRender(this.renderer)
   }
 
   on(event, fn) {

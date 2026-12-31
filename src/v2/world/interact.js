@@ -27,13 +27,15 @@ export class InteractionSystem {
       this.ray.setFromCamera(this.center, this.camera)
       const hit = this.ray.intersectObjects(targets, false)[0]
       if (hit) {
-        // 遮挡检测：任何实体（墙、玻璃、门）比目标更近时，目标不可交互。
+        // 遮挡检测：任何实体（墙、玻璃、门、柜体）比目标更近时，目标不可交互。
         this.occlusionRay.setFromCamera(this.center, this.camera)
         this.occlusionRay.far = hit.distance - 0.02
         const blocker = this.occlusionRay.intersectObjects(this.getOccluders(), false)[0]
         if (!blocker) ref = hit.object.userData.interactRef
       }
     }
+    // 可用性校验：如抽屉未完全打开时的便签不可提示
+    if (ref && typeof ref.available === 'function' && !ref.available()) ref = null
     const label = ref ? ref.label : null
     if (label !== this.promptLabel) {
       this.promptLabel = label
@@ -42,8 +44,17 @@ export class InteractionSystem {
     }
   }
 
+  // 执行时再次校验可用性，避免提示过期或状态在帧间变化后误触发。
   perform() {
-    this.current?.action?.()
+    const ref = this.current
+    if (!ref) return
+    if (typeof ref.available === 'function' && !ref.available()) {
+      this.current = null
+      this.promptLabel = null
+      this.onPrompt?.(null)
+      return
+    }
+    ref.action?.()
   }
 
   setPaused(paused) {

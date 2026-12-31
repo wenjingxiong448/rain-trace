@@ -375,7 +375,7 @@ export function buildStation(scene, quality, camera) {
 
   // ---------- 档案柜 ----------
   const cabinetMat = mat(0x3c4a44, { roughness: 0.5, metalness: 0.45, map: metalTexture() })
-  box(0.55, 1.34, 0.6, cabinetMat, -2.7, 0.67, -1.3)
+  const cabinetBody = box(0.55, 1.34, 0.6, cabinetMat, -2.7, 0.67, -1.3)
   // 抽屉：可拉开的真实空腔，内部放有三件物品
   const drawerGroup = new THREE.Group()
   const drawerFront = box(0.47, 0.28, 0.03, cabinetMat, -2.7, 1.11, -0.985)
@@ -415,7 +415,7 @@ export function buildStation(scene, quality, camera) {
   box(0.47, 0.28, 0.03, cabinetMat, -2.7, 0.78, -0.985)
   box(0.16, 0.03, 0.02, brassMat, -2.7, 0.78, -0.96)
   colliders.push(makeBox(-2.7, -1.3, 0.3, 0.33))
-  occluders.push(drawerFront)
+  occluders.push(drawerFront, cabinetBody, trayLeft, trayRight, trayBack, trayBottom)
   // 柜门编号标签
   plane(0.15, 0.072, mat(0xd8cdb0, { roughness: 0.9, map: labelTexture('气象档案', '编号 03') }), -2.7, 1.29, -0.982)
   // 柜顶：搪瓷缸与文件袋
@@ -709,6 +709,10 @@ export function buildStation(scene, quality, camera) {
       const from = drawerGroup.position.z
       const to = open ? 0.4 : 0
       tween(0.4, k => { drawerGroup.position.z = from + (to - from) * k })
+    },
+    // 便签仅在抽屉完全拉开（非拉动中、非关闭）时才可取
+    isNoteAvailable() {
+      return state.drawerOpen && drawerGroup.position.z > 0.396
     },
     setRadioDial(on) {
       dialMat.emissiveIntensity = on ? 1.1 : 0

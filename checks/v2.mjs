@@ -92,6 +92,57 @@ try {
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.drawerOpen === true, null, { timeout: 5000 })
 
+  // ---------- A1：抽屉关闭 / 拉动中 / 状态变化后均不可拿取便签，完全打开才可拿 ----------
+  await page.waitForTimeout(650)
+  // 先关回抽屉（抽屉已拉出 0.4m，前板更近更低，需更大俯角），按项目经理报告的精确机位复现「关闭仍可拿」负向用例
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -1.14))
+  await page.waitForFunction(() => document.body.innerText.includes('关上抽屉'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.drawerOpen === false, null, { timeout: 5000 })
+  await page.waitForTimeout(650)
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.678, -0.69, -0.029, -0.825))
+  await page.waitForTimeout(500)
+  assert.equal(await page.evaluate(() => document.body.innerText.includes('拿起便签')), false, '抽屉关闭时不应提示拿起便签')
+  await page.keyboard.press('e')
+  await page.waitForTimeout(300)
+  assert.equal(await page.evaluate(() => window.__v2World.inspectRef.active), false, '抽屉关闭时不应能拿取便签')
+
+  // 拉动过程中（未停稳）也不可拿取
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -0.68))
+  await page.waitForFunction(() => document.body.innerText.includes('拉开抽屉'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.drawerOpen === true, null, { timeout: 5000 })
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -0.88))
+  await page.waitForTimeout(80)
+  assert.equal(await page.evaluate(() => document.body.innerText.includes('拿起便签')), false, '抽屉拉动中不应提示拿起便签')
+  await page.keyboard.press('e')
+  await page.waitForTimeout(120)
+  assert.equal(await page.evaluate(() => window.__v2World.inspectRef.active), false, '抽屉拉动中不应能拿取便签')
+
+  // 停稳后可以拿取（正向），且检查物件位于独立叠加场景（与主场景深度隔离）
+  await page.waitForFunction(() => window.__v2World.stationRef.isNoteAvailable() === true, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('拿起便签'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === true, null, { timeout: 5000 })
+  const isolated = await page.evaluate(() => {
+    const i = window.__v2World.inspectRef
+    return i.object?.parent === i.overlayCamera && i.overlayCamera !== window.__v2World.inspectRef.camera
+  })
+  assert.ok(isolated, '检查物件应在独立叠加场景渲染（深度隔离）')
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, '003A-便签检查-深度隔离.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === false, null, { timeout: 5000 })
+
+  // 执行时二次校验：提示出现后抽屉被关回，按 E 必须拒绝
+  await page.waitForFunction(() => document.body.innerText.includes('拿起便签'), null, { timeout: 5000 })
+  await page.evaluate(() => window.__v2World.stationRef.setDrawer(false))
+  await page.keyboard.press('e')
+  await page.waitForTimeout(250)
+  assert.equal(await page.evaluate(() => window.__v2World.inspectRef.active), false, '状态变化后执行时应二次校验拒绝')
+  // 重新拉开并停稳，留给后续便签检查用例
+  await page.evaluate(() => window.__v2World.stationRef.setDrawer(true))
+  await page.waitForFunction(() => window.__v2World.stationRef.isNoteAvailable() === true, null, { timeout: 5000 })
+
   // 拿起年报进入检查模式：拖拽旋转、Esc 放回后恢复原位
   await page.evaluate(() => window.__v2World.debugTeleport(1.62, -0.3, 0, -0.8))
   await page.waitForFunction(() => document.body.innerText.includes('拿起年报'), null, { timeout: 5000 })

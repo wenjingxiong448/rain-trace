@@ -477,29 +477,52 @@ export function reportBackTexture() {
   })
 }
 
-// 手写便签（值班安排）
+// 手写便签：值班复听记号（手绘刻度与红缺口，对应调谐目标位置）
 export function noteTexture() {
   return canvasTexture(200, 260, (ctx, w, h) => {
     ctx.fillStyle = '#e9dfc2'
     ctx.fillRect(0, 0, w, h)
     noise(ctx, w, h, 300, 0.04)
-    // 便签横线
-    ctx.strokeStyle = 'rgba(90,110,130,0.35)'
-    for (let y = 56; y < h - 24; y += 34) {
-      ctx.beginPath()
-      ctx.moveTo(18, y)
-      ctx.lineTo(w - 18, y)
-      ctx.stroke()
-    }
     ctx.fillStyle = '#2e3440'
     ctx.font = '20px "Ma Shan Zheng", serif'
-    ctx.fillText('夜班巡井：', 22, 44)
-    ctx.font = '17px "Ma Shan Zheng", serif'
-    ctx.fillText('23:00 / 02:00 / 05:00', 22, 92)
-    ctx.fillText('闸位照旧，雨大先提', 22, 130)
-    ctx.fillText('一级。别等铃。', 22, 164)
+    ctx.textAlign = 'left'
+    ctx.fillText('复听记号', 22, 42)
+    // 手绘刻度尺：刻度旁的缺口（红）标出应调到的位置
+    ctx.strokeStyle = 'rgba(46,52,64,0.85)'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.moveTo(20, 96)
+    ctx.lineTo(180, 96)
+    ctx.stroke()
+    for (let i = 0; i <= 10; i++) {
+      const x = 20 + i * 16
+      const long = i % 5 === 0
+      ctx.beginPath()
+      ctx.moveTo(x, 96)
+      ctx.lineTo(x, long ? 82 : 88)
+      ctx.stroke()
+    }
+    // 红缺口（在自左 2/3 略偏右处）
+    ctx.fillStyle = '#a0352c'
+    ctx.beginPath()
+    ctx.moveTo(128, 96)
+    ctx.lineTo(121, 78)
+    ctx.lineTo(135, 78)
+    ctx.closePath()
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(160,53,44,0.9)'
+    ctx.beginPath()
+    ctx.moveTo(128, 78)
+    ctx.lineTo(128, 112)
+    ctx.stroke()
+    ctx.fillStyle = '#2e3440'
     ctx.font = '16px "Ma Shan Zheng", serif'
-    ctx.fillText('——周', w - 76, 212)
+    ctx.fillText('临川台 19:00', 22, 138)
+    ctx.fillText('照红缺口对', 22, 174)
+    ctx.font = '16px "Ma Shan Zheng", serif'
+    ctx.textAlign = 'right'
+    ctx.fillText('——值班室', w - 20, 214)
+    ctx.textAlign = 'left'
     // 折角阴影
     ctx.fillStyle = 'rgba(60,50,30,0.14)'
     ctx.beginPath()

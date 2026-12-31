@@ -37,6 +37,9 @@ export function createWorld(engine, settings, handlers) {
     onPrompt: handlers.onPrompt,
   })
   const inspect = new InspectSystem({ camera: engine.camera, canvas: engine.canvas })
+  inspect.setPowered(station.state.lampOn)
+  // 检查模式在独立叠加场景渲染，深度与主场景隔离
+  engine.overlayRender = renderer => inspect.render(renderer)
   const intro = new IntroCinematic({
     camera: engine.camera,
     controls,
@@ -91,6 +94,7 @@ export function createWorld(engine, settings, handlers) {
       get label() { return station.state.lampOn ? '关掉台灯' : '打开台灯' },
       action() {
         station.setLamp(!station.state.lampOn)
+        inspect.setPowered(station.state.lampOn)
         handlers.onCaption?.(station.state.lampOn ? '暖黄的光又罩住了桌面。' : '房间暗了下来，只剩窗外的雨。')
       },
     },
@@ -128,6 +132,8 @@ export function createWorld(engine, settings, handlers) {
     },
     note: {
       label: '拿起便签',
+      // 只有抽屉完全拉开且停稳后才可取；执行时交互系统会再次校验
+      available: () => station.isNoteAvailable(),
       action() {
         startInspect(station.objects.notePaper, '值班便签')
       },
