@@ -124,6 +124,44 @@ export class SoundScape {
     }
   }
 
+  // 老式电话铃：双金属音 + 机械颤音
+  bell(duration = 1.1) {
+    if (!this.ctx) return
+    const ctx = this.ctx
+    const now = ctx.currentTime
+    const out = ctx.createGain()
+    out.gain.setValueAtTime(0.0001, now)
+    out.gain.exponentialRampToValueAtTime(Math.max(this.volume * 0.45, 0.001), now + 0.03)
+    out.gain.setValueAtTime(Math.max(this.volume * 0.45, 0.001), now + duration - 0.12)
+    out.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    out.connect(this.master)
+    // 机械颤音：18Hz 低频调制
+    const trem = ctx.createGain()
+    trem.gain.value = 0.55
+    const lfo = ctx.createOscillator()
+    const lfoGain = ctx.createGain()
+    lfo.frequency.value = 18
+    lfoGain.gain.value = 0.45
+    lfo.connect(lfoGain)
+    lfoGain.connect(trem.gain)
+    trem.connect(out)
+    for (const freq of [640, 912]) {
+      const osc = ctx.createOscillator()
+      osc.type = 'square'
+      osc.frequency.value = freq
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'bandpass'
+      filter.frequency.value = freq * 1.4
+      filter.Q.value = 4
+      osc.connect(filter)
+      filter.connect(trem)
+      osc.start(now)
+      osc.stop(now + duration)
+    }
+    lfo.start(now)
+    lfo.stop(now + duration)
+  }
+
   dispose() {
     if (this.ctx) {
       try { this.ctx.close() } catch { /* 已关闭时可忽略 */ }

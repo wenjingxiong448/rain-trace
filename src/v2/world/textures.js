@@ -434,3 +434,79 @@ export function labelTexture(text, sub = '') {
     noise(ctx, w, h, 160, 0.05)
   })
 }
+
+// 年报背纸：压痕以明暗差记录，供 bumpMap 在斜光下显现照片轮廓
+export function reportBackTexture() {
+  return canvasTexture(256, 340, (ctx, w, h) => {
+    ctx.fillStyle = '#c9bda0'
+    ctx.fillRect(0, 0, w, h)
+    noise(ctx, w, h, 700, 0.045)
+    // 一张照片留下的压痕：圆角矩形轮廓略深，内部微微下陷
+    const x0 = 44
+    const y0 = 60
+    const x1 = w - 44
+    const y1 = h - 90
+    ctx.fillStyle = 'rgba(92,78,52,0.10)'
+    ctx.fillRect(x0, y0, x1 - x0, y1 - y0)
+    ctx.strokeStyle = 'rgba(70,58,38,0.55)'
+    ctx.lineWidth = 3
+    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0)
+    // 相片内影：站着的轮廓与水面亮斑（足够含糊，不直接给答案）
+    const shade = ctx.createLinearGradient(0, y0, 0, y1)
+    shade.addColorStop(0, 'rgba(120,104,72,0.16)')
+    shade.addColorStop(0.55, 'rgba(140,124,92,0.10)')
+    shade.addColorStop(1, 'rgba(90,76,50,0.18)')
+    ctx.fillStyle = shade
+    ctx.fillRect(x0 + 6, y0 + 6, x1 - x0 - 12, y1 - y0 - 12)
+    ctx.fillStyle = 'rgba(150,138,106,0.2)'
+    ctx.beginPath()
+    ctx.ellipse(w / 2, y1 - 34, 60, 10, 0, 0, Math.PI * 2)
+    ctx.fill()
+    // 四角压点
+    ctx.fillStyle = 'rgba(60,50,32,0.5)'
+    for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) {
+      ctx.beginPath()
+      ctx.arc(px + 1, py + 1, 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // 复写纸留下的字迹残影
+    ctx.fillStyle = 'rgba(60,52,38,0.28)'
+    ctx.font = '14px "SimSun", serif'
+    ctx.textAlign = 'left'
+    ctx.fillText('（背面残留复写痕迹）', 24, h - 40)
+  })
+}
+
+// 手写便签（值班安排）
+export function noteTexture() {
+  return canvasTexture(200, 260, (ctx, w, h) => {
+    ctx.fillStyle = '#e9dfc2'
+    ctx.fillRect(0, 0, w, h)
+    noise(ctx, w, h, 300, 0.04)
+    // 便签横线
+    ctx.strokeStyle = 'rgba(90,110,130,0.35)'
+    for (let y = 56; y < h - 24; y += 34) {
+      ctx.beginPath()
+      ctx.moveTo(18, y)
+      ctx.lineTo(w - 18, y)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#2e3440'
+    ctx.font = '20px "Ma Shan Zheng", serif'
+    ctx.fillText('夜班巡井：', 22, 44)
+    ctx.font = '17px "Ma Shan Zheng", serif'
+    ctx.fillText('23:00 / 02:00 / 05:00', 22, 92)
+    ctx.fillText('闸位照旧，雨大先提', 22, 130)
+    ctx.fillText('一级。别等铃。', 22, 164)
+    ctx.font = '16px "Ma Shan Zheng", serif'
+    ctx.fillText('——周', w - 76, 212)
+    // 折角阴影
+    ctx.fillStyle = 'rgba(60,50,30,0.14)'
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(26, 0)
+    ctx.lineTo(0, 26)
+    ctx.closePath()
+    ctx.fill()
+  })
+}

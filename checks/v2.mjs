@@ -79,25 +79,46 @@ try {
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.drawerOpen === true, null, { timeout: 5000 })
 
-  // 翻看年报应打开手记遮罩；查看期间锁定释放、移动冻结；Esc 优先关闭
+  // 拿起年报进入检查模式：拖拽旋转、Esc 放回后恢复原位
   await page.evaluate(() => window.__v2World.debugTeleport(1.62, -0.3, 0, -0.8))
-  await page.waitForFunction(() => document.body.innerText.includes('翻看气象年报'), null, { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('拿起年报'), null, { timeout: 5000 })
   await page.keyboard.press('e')
-  await page.waitForFunction(() => document.body.innerText.includes('降水量：0.0 毫米'), null, { timeout: 5000 })
-  assert.equal(await page.evaluate(() => document.pointerLockElement), null, '查看物品时应释放指针锁定')
-  const inspectPos = await page.evaluate(() => window.__v2World.getPos())
-  await page.keyboard.down('w')
-  await page.waitForTimeout(400)
-  await page.keyboard.up('w')
-  const stillPos = await page.evaluate(() => window.__v2World.getPos())
-  assert.equal(stillPos.z, inspectPos.z, '查看物品时不应能移动')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === true, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('拖动旋转'), null, { timeout: 5000 })
+  await page.evaluate(() => {
+    const canvas = document.querySelector('.v2-canvas')
+    canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 640, clientY: 360, bubbles: true }))
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 760, clientY: 380, bubbles: true }))
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+  })
+  await page.waitForTimeout(150)
+  const rotated = await page.evaluate(() => Math.abs(window.__v2World.stationRef.objects.report.rotation.y) > 0.3)
+  assert.ok(rotated, '检查模式拖拽应旋转物件')
   await page.keyboard.press('Escape')
-  await page.waitForFunction(() => !document.querySelector('.v2-note'), null, { timeout: 5000 })
-  const afterClose = await page.evaluate(() => window.__v2World.getPos())
-  await page.keyboard.down('w')
-  await page.waitForTimeout(300)
-  await page.keyboard.up('w')
-  assert.notEqual(await page.evaluate(() => window.__v2World.getPos().z), afterClose.z, '关闭查看后应恢复移动')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === false, null, { timeout: 5000 })
+  const restored = await page.evaluate(() => {
+    const report = window.__v2World.stationRef.objects.report
+    return Math.abs(report.position.z + 1.02) < 0.05 && Math.abs(report.rotation.y - 0.16) < 0.05
+  })
+  assert.ok(restored, '放回后年报应恢复原位与朝向')
+
+  // 拉开抽屉后可拿起便签进入检查模式
+  await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -0.88))
+  await page.waitForFunction(() => document.body.innerText.includes('拿起便签'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === true, null, { timeout: 5000 })
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === false, null, { timeout: 5000 })
+
+  // 拿起听筒：三声轻响字幕出现，随后放回
+  await page.evaluate(() => window.__v2World.debugTeleport(1.9, -0.35, -0.28, -0.6))
+  await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.phoneHeld === true, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('三声轻响'), null, { timeout: 6000 })
+  await page.waitForFunction(() => document.body.innerText.includes('放回听筒'), null, { timeout: 5000 })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => window.__v2World.state.phoneHeld === false, null, { timeout: 5000 })
 
   // Esc 暂停应冻结渲染，继续后恢复出帧
   await page.keyboard.press('Escape')

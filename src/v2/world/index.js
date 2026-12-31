@@ -4,15 +4,18 @@ import { RainSystem } from './rain.js'
 import { SoundScape } from './audio.js'
 import { FirstPersonControls } from './controls.js'
 import { InteractionSystem } from './interact.js'
+import { InspectSystem } from './inspect.js'
 
-// 世界入口：场景、雨幕、音效、控制与交互的组装层。
+// 世界入口：场景、雨幕、音效、控制、交互与实物检查的组装层。
 export function createWorld(engine, settings, handlers) {
   const ref = { current: settings }
   engine.scene.fog = new THREE.FogExp2(0x0a1416, engine.quality.fogDensity)
   engine.camera.position.set(0.4, 1.62, 1.2)
   engine.camera.rotation.order = 'YXZ'
+  // 相机需加入场景，检查模式的随行光与手持物件才会渲染。
+  engine.scene.add(engine.camera)
 
-  const station = buildStation(engine.scene, engine.quality)
+  const station = buildStation(engine.scene, engine.quality, engine.camera)
   const audio = new SoundScape(settings.volume)
   const rain = new RainSystem(engine.scene, engine.quality, {
     lightning: station.lights.lightning,
@@ -29,8 +32,10 @@ export function createWorld(engine, settings, handlers) {
     camera: engine.camera,
     getTargets: () => station.pickables,
     getOccluders: () => station.occluders,
+    getForcedPrompt: () => (station.state.phoneHeld ? actions.phone : null),
     onPrompt: handlers.onPrompt,
   })
+  const inspect = new InspectSystem({ camera: engine.camera, canvas: engine.canvas })
   audio.start()
   engine.updatables.push(
     rain.update.bind(rain),
@@ -38,6 +43,19 @@ export function createWorld(engine, settings, handlers) {
     controls.update.bind(controls),
     interact.update.bind(interact),
   )
+
+  const startInspect = (mesh, title) => {
+    controls.setPaused(true)
+    inspect.start(mesh, { title })
+    handlers.onInspect?.({ title })
+  }
+
+  const endInspect = () => {
+    if (!inspect.active) return
+    inspect.exit()
+    controls.setPaused(false)
+    handlers.onInspectEnd?.()
+  }
 
   // ---------- 交互定义 ----------
   const actions = {
@@ -52,7 +70,7 @@ export function createWorld(engine, settings, handlers) {
       get label() { return station.state.drawerOpen ? '关上抽屉' : '拉开抽屉' },
       action() {
         station.setDrawer(!station.state.drawerOpen)
-        if (station.state.drawerOpen) handlers.onCaption?.('抽屉里只有一盒回形针和半截铅笔。')
+        if (station.state.drawerOpen) handlers.onCaption?.('抽屉里有回形针、半截铅笔，还有一张便签。')
       },
     },
     radio: {
@@ -66,23 +84,24 @@ export function createWorld(engine, settings, handlers) {
       },
     },
     phone: {
-      label: '拿起听筒',
+      get label() { return station.state.phoneHeld ? '放回听筒' : '拿起听筒' },
       action() {
-        audio.beeps()
-        handlers.onCaption?.('听筒里只有忙音——可刚才，明明响过三声轻响。')
+        station.togglePhone({
+          audio,
+          caption: handlers.onCaption,
+        })
       },
     },
     report: {
-      label: '翻看气象年报',
+      label: '拿起年报',
       action() {
-        handlers.onNote?.({
-          title: '2003 年气象年报（装订本）',
-          body: [
-            '8 月 17 日，天气：晴。',
-            '降水量：0.0 毫米。',
-            '纸张背面有轻微压痕，像是被一张照片压出来的。',
-          ],
-        })
+        startInspect(station.objects.report, '2003 年气象年报')
+      },
+    },
+    note: {
+      label: '拿起便签',
+      action() {
+        startInspect(station.objects.notePaper, '值班便签')
       },
     },
   }
@@ -96,14 +115,16 @@ export function createWorld(engine, settings, handlers) {
   rain.setLightningEnabled(settings.lightning !== false)
   const world = {
     state,
-    setPaused(paused) {
+    setPaused(paused, { suspendAudio = true } = {}) {
+      // 检查模式本身就是"操作冻结"状态，这里的暂停不终止进行中的检查。
       controls.setPaused(paused)
       interact.setPaused(paused)
-      audio.setSuspended(paused)
+      audio.setSuspended(paused && suspendAudio)
     },
     perform() {
       interact.perform()
     },
+    endInspect,
     setSettings(next) {
       ref.current = next
       audio.setVolume(next.volume)
@@ -115,6 +136,7 @@ export function createWorld(engine, settings, handlers) {
     },
     dispose() {
       engine.updatables.length = 0
+      inspect.dispose()
       controls.dispose()
       rain.dispose()
       audio.dispose()
@@ -128,6 +150,7 @@ export function createWorld(engine, settings, handlers) {
       rainRef: rain,
       audioRef: audio,
       stationRef: station,
+      inspectRef: inspect,
       debugTeleport(x, z, yaw = 0, pitch = 0) {
         engine.camera.position.set(x, 1.62, z)
         controls.yaw = yaw

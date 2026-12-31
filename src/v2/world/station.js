@@ -3,12 +3,12 @@ import { makeBox } from '../engine/collision.js'
 import {
   wallTexture, skirtTexture, woodTexture, floorTexture, metalTexture,
   calendarTexture, clockTexture, chartTexture, documentTexture,
-  enamelTexture, dialTexture, labelTexture,
+  enamelTexture, dialTexture, labelTexture, reportBackTexture, noteTexture,
 } from './textures.js'
 
 // 旧气象站办公室：程序化几何 + 怀旧配色（方案 §7）。
 // 内部空间：x ∈ [-3.5, 3.5]，z ∈ [-1.7, 1.7]，层高 3.1；窗在前墙。
-export function buildStation(scene, quality) {
+export function buildStation(scene, quality, camera) {
   const group = new THREE.Group()
   scene.add(group)
   const disposables = []
@@ -16,7 +16,7 @@ export function buildStation(scene, quality) {
   const pickables = []
   const occluders = []
   const tweens = []
-  const state = { lampOn: true, drawerOpen: false, radioOn: false }
+  const state = { lampOn: true, drawerOpen: false, radioOn: false, phoneHeld: false }
 
   const track = item => { disposables.push(item); return item }
   const mat = (color, options = {}) =>
@@ -210,7 +210,11 @@ export function buildStation(scene, quality) {
   group.add(streetGlow)
 
   // ---------- 灯光 ----------
-  group.add(new THREE.HemisphereLight(0x27343a, 0x141a16, 0.65))
+  group.add(new THREE.HemisphereLight(0x27343a, 0x141a16, 0.72))
+  // 窗外城市冷光补光：让房间暗部与柜子内侧仍可辨认
+  const cityGlow = new THREE.PointLight(0x6f8ba0, 5.6, 10, 1.8)
+  cityGlow.position.set(-0.8, 2.0, -0.4)
+  group.add(cityGlow)
   const moon = new THREE.DirectionalLight(0x9fb8cf, 0.75)
   moon.position.set(0.4, 5, -6)
   moon.target.position.set(0.4, 1, 0.5)
@@ -300,7 +304,45 @@ export function buildStation(scene, quality) {
   phoneGroup.add(phoneBase, cradleL, cradleR)
   group.add(phoneGroup)
 
-  // 年报（可拿起查看）：正面为可读排版的公文
+  // ---------- 听筒拿起/放回与动态电话线 ----------
+  const handsetRest = { position: handset.position.clone(), quaternion: handset.quaternion.clone() }
+  let phoneK = 0        // 0 = 搁在搁叉上，1 = 拿在耳边
+  let phoneTarget = 0
+  let phoneHooks = {}
+  let cordDirty = false
+  const tmpVec = new THREE.Vector3()
+  const tmpDir = new THREE.Vector3()
+  const tmpQuat = new THREE.Quaternion()
+  const cordRestEnd = new THREE.Vector3(2.11, 0.938, -1.295)
+
+  function rebuildCord(endWorld) {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.09, 0.835, -1.36),
+      new THREE.Vector3(2.02, 0.795, -1.32),
+      new THREE.Vector3(2.0, 0.825, -1.22),
+      new THREE.Vector3(2.06, 0.89, -1.25),
+      endWorld.clone(),
+    ])
+    const geo = new THREE.TubeGeometry(curve, 40, 0.0065, 6)
+    phoneCord.geometry.dispose()
+    phoneCord.geometry = geo
+  }
+
+  function togglePhone(hooks = {}) {
+    state.phoneHeld = !state.phoneHeld
+    phoneTarget = state.phoneHeld ? 1 : 0
+    phoneHooks = hooks
+  }
+
+  // 电话铃响：听筒在搁叉上震动（声音由调用方触发）
+  function ringPhone(duration = 1.0) {
+    tween(duration, k => {
+      const jitter = Math.sin(k * 60) * 0.004 * (1 - k * 0.3)
+      handset.position.set(handsetRest.position.x + jitter, handsetRest.position.y, handsetRest.position.z + jitter * 0.6)
+    }, () => handset.position.copy(handsetRest.position))
+  }
+
+  // 年报（可拿起细看）：正面公文排版，背面留有照片压痕（需转动角度借光才看清）
   const reportFront = documentTexture({
     title: '北坡气象观测站 · 年报摘录',
     lines: ['日期：2003年8月17日', '天气：晴', '降水量：0.0 毫米', '观测员：林岑', '复核：沈唯'],
@@ -312,7 +354,7 @@ export function buildStation(scene, quality) {
     [
       reportSideMat, reportSideMat,
       mat(0xe6dcc0, { roughness: 0.92, map: reportFront }),
-      mat(0xd8cdb0, { roughness: 0.95 }),
+      mat(0xc9bda0, { roughness: 0.95, bumpMap: reportBackTexture(), bumpScale: 0.85 }),
       reportSideMat, reportSideMat,
     ],
   )
@@ -334,15 +376,46 @@ export function buildStation(scene, quality) {
   // ---------- 档案柜 ----------
   const cabinetMat = mat(0x3c4a44, { roughness: 0.5, metalness: 0.45, map: metalTexture() })
   box(0.55, 1.34, 0.6, cabinetMat, -2.7, 0.67, -1.3)
+  // 抽屉：可拉开的真实空腔，内部放有三件物品
   const drawerGroup = new THREE.Group()
   const drawerFront = box(0.47, 0.28, 0.03, cabinetMat, -2.7, 1.11, -0.985)
   const drawerHandle = box(0.16, 0.03, 0.02, brassMat, -2.7, 1.11, -0.96)
-  const drawerTray = box(0.44, 0.2, 0.4, mat(0x2c3833, { roughness: 0.7 }), -2.7, 1.06, -1.22)
-  drawerGroup.add(drawerFront, drawerHandle, drawerTray)
+  const trayMat = mat(0x3a4943, { roughness: 0.75 })
+  const trayBottom = box(0.44, 0.012, 0.4, trayMat, -2.7, 0.965, -1.22)
+  const trayLeft = box(0.012, 0.14, 0.4, trayMat, -2.915, 1.04, -1.22)
+  const trayRight = box(0.012, 0.14, 0.4, trayMat, -2.485, 1.04, -1.22)
+  const trayBack = box(0.44, 0.14, 0.012, trayMat, -2.7, 1.04, -1.415)
+  drawerGroup.add(drawerFront, drawerHandle, trayBottom, trayLeft, trayRight, trayBack)
   group.add(drawerGroup)
+  // 抽屉内物品一：回形针盒与散落的回形针
+  const clipBox = box(0.06, 0.022, 0.045, mat(0x4a545c, { roughness: 0.4, metalness: 0.6 }), -2.83, 0.982, -1.3)
+  drawerGroup.add(clipBox)
+  for (let i = 0; i < 3; i++) {
+    const clip = new THREE.Mesh(track(new THREE.TorusGeometry(0.0075, 0.0016, 6, 12)), mat(0xaab2b8, { roughness: 0.35, metalness: 0.7 }))
+    clip.position.set(-2.83 + (i - 1) * 0.008, 0.996, -1.3)
+    clip.rotation.x = Math.PI / 2
+    clip.rotation.z = i * 0.6
+    drawerGroup.add(clip)
+  }
+  // 物品二：半截铅笔（放在便签左侧、抽屉中部，越过前板可见）
+  const trayPencil = cylinder(0.009, 0.009, 0.11, mat(0xe8b24a, { roughness: 0.5 }), -2.85, 0.981, -1.18, [0, 0.35, Math.PI / 2], 6)
+  drawerGroup.add(trayPencil)
+  // 物品三：值班便签（可拿起细看）
+  const notePaper = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.095, 0.0015, 0.12)),
+    [
+      mat(0xd8cdb0, { roughness: 0.95 }), mat(0xd8cdb0, { roughness: 0.95 }),
+      mat(0xe9dfc2, { roughness: 0.95, map: noteTexture() }),
+      mat(0xcabf9e, { roughness: 0.95 }), mat(0xcabf9e, { roughness: 0.95 }), mat(0xcabf9e, { roughness: 0.95 }),
+    ],
+  )
+  notePaper.position.set(-2.66, 0.982, -1.28)
+  notePaper.rotation.z = 0.28
+  drawerGroup.add(notePaper)
   box(0.47, 0.28, 0.03, cabinetMat, -2.7, 0.78, -0.985)
   box(0.16, 0.03, 0.02, brassMat, -2.7, 0.78, -0.96)
   colliders.push(makeBox(-2.7, -1.3, 0.3, 0.33))
+  occluders.push(drawerFront)
   // 柜门编号标签
   plane(0.15, 0.072, mat(0xd8cdb0, { roughness: 0.9, map: labelTexture('气象档案', '编号 03') }), -2.7, 1.29, -0.982)
   // 柜顶：搪瓷缸与文件袋
@@ -538,6 +611,7 @@ export function buildStation(scene, quality) {
     lamp: [shade, bulb],
     phone: [phoneBase, handsetBar, dialPlate],
     report: [report],
+    note: [notePaper],
     drawer: [drawerFront, drawerHandle],
     radio: [radioBody, dial],
   }
@@ -615,6 +689,7 @@ export function buildStation(scene, quality) {
     occluders,
     pickables,
     state,
+    objects: { report, notePaper, handset, handsetBar },
     lights: { lampLight, bulbMat, dialMat, moon, lightning, streetGlow, tubeLight, tubeMat },
     setLamp(on) {
       state.lampOn = on
@@ -625,17 +700,51 @@ export function buildStation(scene, quality) {
     setDrawer(open) {
       state.drawerOpen = open
       const from = drawerGroup.position.z
-      const to = open ? 0.32 : 0
+      const to = open ? 0.4 : 0
       tween(0.4, k => { drawerGroup.position.z = from + (to - from) * k })
     },
     setRadioDial(on) {
       dialMat.emissiveIntensity = on ? 1.1 : 0
     },
+    togglePhone,
+    ringPhone,
     update(dt, env = {}) {
       this.t = (this.t || 0) + dt
       this.motion = env.motion || 'full'
       stationTime = this.t
       stepTweens(dt)
+      // 听筒动画：拿起后跟随相机前方，放回时收回搁叉；电话线末端实时跟随
+      if (phoneK !== phoneTarget) {
+        const dir = Math.sign(phoneTarget - phoneK)
+        phoneK = Math.max(0, Math.min(1, phoneK + dir * dt / 0.7))
+        cordDirty = true
+      }
+      if (phoneK > 0.001) {
+        camera.getWorldPosition(tmpVec)
+        camera.getWorldDirection(tmpDir)
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+        const targetPos = tmpVec.clone()
+          .addScaledVector(tmpDir, 0.42)
+          .addScaledVector(right, 0.12)
+          .addScaledVector(up, -0.12)
+        handset.position.lerpVectors(handsetRest.position, targetPos, phoneK)
+        handset.quaternion.slerpQuaternions(handsetRest.quaternion, camera.getWorldQuaternion(tmpQuat), phoneK)
+        const endWorld = handset.localToWorld(new THREE.Vector3(-0.115, -0.006, 0))
+        if (cordDirty || phoneK < 1) rebuildCord(endWorld)
+        cordDirty = false
+        if (phoneK >= 0.999 && phoneTarget === 1) {
+          phoneK = 1
+          if (!phoneHooks.announced) {
+            phoneHooks.announced = true
+            phoneHooks.audio?.beeps?.()
+            phoneHooks.caption?.('听筒里只有忙音——可刚才，明明响过三声轻响。')
+          }
+        }
+      } else if (cordDirty) {
+        rebuildCord(cordRestEnd)
+        cordDirty = false
+      }
       stepClock()
       stepFlicker(dt)
       const full = env.motion !== 'reduced'

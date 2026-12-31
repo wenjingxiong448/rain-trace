@@ -15,6 +15,7 @@ export default function V2App() {
   const [prompt, setPrompt] = useState(null)
   const [caption, setCaption] = useState(null)
   const [note, setNote] = useState(null)
+  const [inspect, setInspect] = useState(null)
   const [locked, setLocked] = useState(false)
   const [glError, setGlError] = useState(false)
 
@@ -63,6 +64,16 @@ export default function V2App() {
           setMode('inspect')
           document.exitPointerLock?.()
         },
+        onInspect: ({ title }) => {
+          setInspect({ title })
+          setMode('inspect')
+          document.exitPointerLock?.()
+        },
+        onInspectEnd: () => {
+          setInspect(null)
+          setMode('explore')
+          if (!isTouch) worldRef.current?.requestLock()
+        },
         onUnlock: () => setMode(m => (m === 'explore' && !isTouch ? 'paused' : m)),
       })
       worldRef.current = world
@@ -79,11 +90,11 @@ export default function V2App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, showCaption])
 
-  // 模式驱动的暂停语义：暂停冻结渲染与声音；查看物品只冻结操作。
+  // 模式驱动的暂停语义：暂停冻结渲染与声音；查看物品只冻结操作，雨声继续。
   // 任何非探索模式都主动释放指针锁定，避免鼠标被画布捕获无法操作界面。
   useEffect(() => {
     engineRef.current?.setPaused(mode === 'paused' || glError)
-    worldRef.current?.setPaused(mode !== 'explore')
+    worldRef.current?.setPaused(mode !== 'explore', { suspendAudio: mode === 'paused' })
     if (mode !== 'explore') document.exitPointerLock?.()
   }, [mode, glError])
 
@@ -103,17 +114,21 @@ export default function V2App() {
     return () => window.removeEventListener('blur', suspend)
   }, [])
 
-  // Esc 优先关闭当前查看界面；E 触发交互（长按不重复触发）。
+  // Esc 优先关闭当前查看界面；E 在探索时交互、在检查时放回。
   useEffect(() => {
     const onKey = event => {
       if (event.code === 'Escape') {
         if (glError) return
-        if (mode === 'inspect') closeNote()
-        else if (mode === 'explore') setMode('paused')
+        if (mode === 'inspect') {
+          if (inspect) worldRef.current?.endInspect()
+          else closeNote()
+        } else if (mode === 'explore') setMode('paused')
         else if (mode === 'paused' && !note) resume()
       }
-      if (event.code === 'KeyE' && !event.repeat && mode === 'explore' && prompt) {
-        worldRef.current?.perform()
+      if (event.code === 'KeyE') {
+        if (event.repeat) return
+        if (mode === 'inspect' && inspect) worldRef.current?.endInspect()
+        else if (mode === 'explore' && prompt) worldRef.current?.perform()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -196,6 +211,17 @@ export default function V2App() {
 
       {mode === 'explore' && !isTouch && !locked && !glError && (
         <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
+      )}
+
+      {mode === 'inspect' && inspect && (
+        <>
+          <div className="v2-inspect-vignette" aria-hidden="true" />
+          <div className="v2-inspect-bar">
+            <span className="v2-inspect-title">{inspect.title}</span>
+            <span className="v2-inspect-hint">{isTouch ? '单指旋转 · 放回' : '拖动旋转 · 滚轮缩放 · Esc 放回'}</span>
+          </div>
+          <button type="button" className="v2-inspect-back" onClick={() => worldRef.current?.endInspect()}>放回原处</button>
+        </>
       )}
 
       {mode === 'inspect' && note && (

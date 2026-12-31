@@ -29,7 +29,7 @@ async function look(page, dx, dy) {
 // 真实键鼠走向目标点并校准俯仰
 async function walkTo(page, tx, tz, stopDist, maxSteps = 70) {
   for (let i = 0; i < maxSteps; i++) {
-    if (await page.evaluate(() => document.body.innerText.includes('翻看气象年报'))) return
+    if (await page.evaluate(() => document.body.innerText.includes('拿起年报'))) return
     const { x, z, yaw, pitch } = await pose(page)
     const dx = tx - x
     const dz = tz - z
@@ -100,15 +100,28 @@ try {
   assert.ok(Math.hypot(rot1.x - rot0.x, rot1.z - rot0.z) > 0.2, 'W 键应产生位移')
   assert.ok(Math.abs(rot1.yaw - rot0.yaw) > 0.1 && Math.abs(rot1.pitch - rot0.pitch) > 0.1, '鼠标应转动视角')
 
-  // 走到办公桌前查看年报（全程真实输入）
+  // 走到办公桌前拿起年报（全程真实输入），检查模式拖拽旋转、滚轮缩放、Esc 放回
   await walkTo(page, 1.62, -1.02, 0.75)
-  await page.waitForFunction(() => document.body.innerText.includes('翻看气象年报'), null, { timeout: 5000 })
+  await page.waitForFunction(() => document.body.innerText.includes('拿起年报'), null, { timeout: 5000 })
   await page.keyboard.press('e')
-  await page.waitForFunction(() => document.body.innerText.includes('降水量：0.0 毫米'), null, { timeout: 5000 })
-  await page.getByRole('button', { name: '放回原处' }).click()
-  await page.waitForFunction(() => !document.querySelector('.v2-note'), null, { timeout: 5000 })
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === true, null, { timeout: 5000 })
+  await page.mouse.move(640, 360)
+  await page.mouse.down()
+  await page.mouse.move(770, 390, { steps: 8 })
+  await page.mouse.up()
+  await page.mouse.wheel(0, -260)
+  await page.waitForTimeout(200)
+  const inspected = await page.evaluate(() => {
+    const report = window.__v2World.stationRef.objects.report
+    return Math.abs(report.rotation.y) > 0.3 && report.position.z < -0.28 && report.position.z > -0.82
+  })
+  assert.ok(inspected, '检查模式应可拖拽旋转与滚轮缩放')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => window.__v2World.inspectRef.active === false, null, { timeout: 5000 })
 
-  // 关闭年报后恢复输入：转身离开桌子，两段走位取总位移（避免贴着桌角卡住的偶发）
+  // 放回后按真实玩家习惯点击画面重新锁定视角，再转身离开桌子
+  await page.mouse.click(CX, CY)
+  await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
   await look(page, Math.PI / SENS, 0)
   await page.waitForTimeout(150)
   const posAfterNote = await pose(page)

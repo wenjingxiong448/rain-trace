@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 
 // 准星交互：射线检测视线中心的可交互物件；实体遮挡物优先，防止隔空操作。
+// getForcedPrompt 允许某些状态（如听筒已举到耳边）绕过射线直接给出提示。
 export class InteractionSystem {
-  constructor({ camera, getTargets, getOccluders, onPrompt, maxDistance = 2.4 }) {
+  constructor({ camera, getTargets, getOccluders, getForcedPrompt, onPrompt, maxDistance = 2.4 }) {
     this.camera = camera
     this.getTargets = getTargets
     this.getOccluders = getOccluders || (() => [])
+    this.getForcedPrompt = getForcedPrompt || null
     this.onPrompt = onPrompt
     this.ray = new THREE.Raycaster()
     this.ray.far = maxDistance
@@ -18,16 +20,19 @@ export class InteractionSystem {
 
   update() {
     if (this.paused) return
-    const targets = this.getTargets()
-    this.ray.setFromCamera(this.center, this.camera)
-    const hit = this.ray.intersectObjects(targets, false)[0]
-    let ref = null
-    if (hit) {
-      // 遮挡检测：任何实体（墙、玻璃、门）比目标更近时，目标不可交互。
-      this.occlusionRay.setFromCamera(this.center, this.camera)
-      this.occlusionRay.far = hit.distance - 0.02
-      const blocker = this.occlusionRay.intersectObjects(this.getOccluders(), false)[0]
-      if (!blocker) ref = hit.object.userData.interactRef
+    const forced = this.getForcedPrompt?.() || null
+    let ref = forced
+    if (!ref) {
+      const targets = this.getTargets()
+      this.ray.setFromCamera(this.center, this.camera)
+      const hit = this.ray.intersectObjects(targets, false)[0]
+      if (hit) {
+        // 遮挡检测：任何实体（墙、玻璃、门）比目标更近时，目标不可交互。
+        this.occlusionRay.setFromCamera(this.center, this.camera)
+        this.occlusionRay.far = hit.distance - 0.02
+        const blocker = this.occlusionRay.intersectObjects(this.getOccluders(), false)[0]
+        if (!blocker) ref = hit.object.userData.interactRef
+      }
     }
     const label = ref ? ref.label : null
     if (label !== this.promptLabel) {
