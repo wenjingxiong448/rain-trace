@@ -66,18 +66,38 @@ try {
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.lampOn === false, null, { timeout: 5000 })
 
+  // 长按 E（repeat 事件）不允许连续触发开关
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', repeat: true })))
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(() => window.__v2World.state.lampOn), false, 'repeat 按键不应触发交互')
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', repeat: false })))
+  await page.waitForFunction(() => window.__v2World.state.lampOn === true, null, { timeout: 5000 })
+
   // 档案柜抽屉可拉开
   await page.evaluate(() => window.__v2World.debugTeleport(-2.7, -0.35, 0, -0.68))
   await page.waitForFunction(() => document.body.innerText.includes('拉开抽屉'), null, { timeout: 5000 })
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.drawerOpen === true, null, { timeout: 5000 })
 
-  // 翻看年报应打开手记遮罩
+  // 翻看年报应打开手记遮罩；查看期间锁定释放、移动冻结；Esc 优先关闭
   await page.evaluate(() => window.__v2World.debugTeleport(1.62, -0.3, 0, -0.8))
   await page.waitForFunction(() => document.body.innerText.includes('翻看气象年报'), null, { timeout: 5000 })
   await page.keyboard.press('e')
   await page.waitForFunction(() => document.body.innerText.includes('降水量：0.0 毫米'), null, { timeout: 5000 })
-  await page.getByRole('button', { name: '放回原处' }).click()
+  assert.equal(await page.evaluate(() => document.pointerLockElement), null, '查看物品时应释放指针锁定')
+  const inspectPos = await page.evaluate(() => window.__v2World.getPos())
+  await page.keyboard.down('w')
+  await page.waitForTimeout(400)
+  await page.keyboard.up('w')
+  const stillPos = await page.evaluate(() => window.__v2World.getPos())
+  assert.equal(stillPos.z, inspectPos.z, '查看物品时不应能移动')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('.v2-note'), null, { timeout: 5000 })
+  const afterClose = await page.evaluate(() => window.__v2World.getPos())
+  await page.keyboard.down('w')
+  await page.waitForTimeout(300)
+  await page.keyboard.up('w')
+  assert.notEqual(await page.evaluate(() => window.__v2World.getPos().z), afterClose.z, '关闭查看后应恢复移动')
 
   // Esc 暂停应冻结渲染，继续后恢复出帧
   await page.keyboard.press('Escape')
@@ -87,6 +107,12 @@ try {
   assert.equal(await page.evaluate(() => window.__v2Stats.frames), frozen, '暂停时渲染应冻结')
   await page.getByRole('button', { name: '继续调查' }).click()
   await page.waitForFunction(f => window.__v2Stats.frames > f + 10, frozen, { timeout: 5000 })
+
+  // 浏览器失焦应自动暂停，且暂停时指针锁必须释放
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.getByText('调查暂停').waitFor({ timeout: 5000 })
+  assert.equal(await page.evaluate(() => document.pointerLockElement), null, '暂停时应释放指针锁定')
+  await page.getByRole('button', { name: '继续调查' }).click()
 
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })

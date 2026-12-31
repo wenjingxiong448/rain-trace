@@ -4,24 +4,21 @@ import { loadSettings, saveSettings, QUALITY, QUALITY_ORDER } from './engine/qua
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window)
 
+// 模式状态机：menu（主菜单）→ explore（探索）→ inspect（查看物品）→ paused（暂停）。
 export default function V2App() {
   const canvasRef = useRef(null)
   const engineRef = useRef(null)
   const worldRef = useRef(null)
   const captionTimer = useRef(0)
-  const [started, setStarted] = useState(false)
-  const [paused, setPaused] = useState(false)
+  const [mode, setMode] = useState('menu')
   const [settings, setSettings] = useState(() => loadSettings())
   const [prompt, setPrompt] = useState(null)
   const [caption, setCaption] = useState(null)
   const [note, setNote] = useState(null)
   const [locked, setLocked] = useState(false)
+  const [glError, setGlError] = useState(false)
 
-  useEffect(() => {
-    const onChange = () => setLocked(!!document.pointerLockElement)
-    document.addEventListener('pointerlockchange', onChange)
-    return () => document.removeEventListener('pointerlockchange', onChange)
-  }, [])
+  const started = mode !== 'menu'
 
   const updateSettings = useCallback(next => {
     setSettings(prev => {
@@ -38,13 +35,21 @@ export default function V2App() {
     captionTimer.current = setTimeout(() => setCaption(null), 4200)
   }, [])
 
-  // 引擎与世界的生命周期：进入后创建，返回菜单时销毁。
+  // 引擎与世界的生命周期：进入后创建，返回主菜单时销毁。
   useEffect(() => {
     if (!started) return
     const canvas = canvasRef.current
     if (!canvas || engineRef.current) return
-    const engine = new Engine(canvas, settings)
+    let engine
+    try {
+      engine = new Engine(canvas, settings)
+    } catch {
+      // WebGL 初始化失败：给出友好提示而不是黑屏。
+      setGlError(true)
+      return
+    }
     engineRef.current = engine
+    engine.on('contextlost', () => setGlError(true))
     let world = null
     let cancelled = false
     ;(async () => {
@@ -53,8 +58,12 @@ export default function V2App() {
       world = createWorld(engine, settings, {
         onPrompt: setPrompt,
         onCaption: showCaption,
-        onNote: setNote,
-        onUnlock: () => { if (!isTouch) setPaused(true) },
+        onNote: content => {
+          setNote(content)
+          setMode('inspect')
+          document.exitPointerLock?.()
+        },
+        onUnlock: () => setMode(m => (m === 'explore' && !isTouch ? 'paused' : m)),
       })
       worldRef.current = world
       window.__v2World = world
@@ -70,88 +79,136 @@ export default function V2App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, showCaption])
 
-  // 有遮罩时暂停渲染、清空按键并挂起调查。
+  // 模式驱动的暂停语义：暂停冻结渲染与声音；查看物品只冻结操作。
+  // 任何非探索模式都主动释放指针锁定，避免鼠标被画布捕获无法操作界面。
   useEffect(() => {
-    const overlay = paused || !!note
-    engineRef.current?.setPaused(overlay)
-    worldRef.current?.setPaused(overlay)
-  }, [paused, note])
+    engineRef.current?.setPaused(mode === 'paused' || glError)
+    worldRef.current?.setPaused(mode !== 'explore')
+    if (mode !== 'explore') document.exitPointerLock?.()
+  }, [mode, glError])
 
-  // Esc 暂停；E 与世界交互。
+  useEffect(() => {
+    const onChange = () => setLocked(!!document.pointerLockElement)
+    document.addEventListener('pointerlockchange', onChange)
+    return () => document.removeEventListener('pointerlockchange', onChange)
+  }, [])
+
+  // 失焦或切换标签时自动暂停。
+  useEffect(() => {
+    const suspend = () => setMode(m => (m === 'explore' ? 'paused' : m))
+    window.addEventListener('blur', suspend)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) suspend()
+    })
+    return () => window.removeEventListener('blur', suspend)
+  }, [])
+
+  // Esc 优先关闭当前查看界面；E 触发交互（长按不重复触发）。
   useEffect(() => {
     const onKey = event => {
-      if (event.code === 'Escape' && started && !note) setPaused(true)
-      if (event.code === 'KeyE' && started && !paused && !note && prompt) worldRef.current?.perform()
+      if (event.code === 'Escape') {
+        if (glError) return
+        if (mode === 'inspect') closeNote()
+        else if (mode === 'explore') setMode('paused')
+        else if (mode === 'paused' && !note) resume()
+      }
+      if (event.code === 'KeyE' && !event.repeat && mode === 'explore' && prompt) {
+        worldRef.current?.perform()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [started, paused, note, prompt])
+  })
 
   const resume = () => {
-    setPaused(false)
+    setMode('explore')
+    if (!isTouch) worldRef.current?.requestLock()
+  }
+
+  const closeNote = () => {
+    setNote(null)
+    setMode('explore')
     if (!isTouch) worldRef.current?.requestLock()
   }
 
   const backToMenu = () => {
-    setStarted(false)
-    setPaused(false)
+    document.exitPointerLock?.()
+    setMode('menu')
     setNote(null)
     setPrompt(null)
     setCaption(null)
+    setGlError(false)
   }
 
+  const retryGl = () => window.location.reload()
+
   const qualityIndex = QUALITY_ORDER.indexOf(settings.quality)
+
+  const perform = () => {
+    worldRef.current?.perform()
+    navigator.vibrate?.(15)
+  }
 
   return (
     <div className="v2-root">
       <canvas
         ref={canvasRef}
         className="v2-canvas"
-        onClick={() => { if (started && !paused && !note && !isTouch) worldRef.current?.requestLock() }}
+        onClick={() => { if (mode === 'explore' && !isTouch) worldRef.current?.requestLock() }}
       />
 
-      {started && !paused && !note && !isTouch && (
-        <div className="v2-crosshair" aria-hidden="true" />
+      {glError && (
+        <div className="v2-overlay">
+          <div className="v2-panel">
+            <h2>画面暂时无法启动</h2>
+            <p className="v2-desc">
+              你的浏览器暂不支持 WebGL 3D 画面，或图形服务刚刚中断。
+              可以尝试重试，或返回 1.0 档案版继续调查。
+            </p>
+            <button type="button" className="v2-primary" onClick={retryGl}>重试</button>
+            <a className="v2-back" href="./index.html">返回 1.0 档案版</a>
+          </div>
+        </div>
       )}
 
-      {started && !paused && !note && !!prompt && (
+      {started && !glError && mode === 'explore' && (
+        <div className={`v2-crosshair ${isTouch ? 'v2-crosshair-touch' : ''}`} aria-hidden="true" />
+      )}
+
+      {mode === 'explore' && !!prompt && (
         <div className="v2-prompt">
           <span className="v2-prompt-key">{isTouch ? '触摸' : 'E'}</span>
           <span>{prompt}</span>
         </div>
       )}
 
-      {started && !paused && !note && !!prompt && isTouch && (
-        <button
-          type="button"
-          className="v2-interact-btn"
-          onPointerDown={() => worldRef.current?.perform()}
-        >查看</button>
+      {mode === 'explore' && !!prompt && isTouch && (
+        <button type="button" className="v2-interact-btn" onPointerDown={perform}>查看</button>
       )}
 
-      {started && !paused && !note && !!caption && (
+      {mode === 'explore' && !!caption && (
         <div className="v2-caption">{caption}</div>
       )}
 
-      {started && !paused && !note && isTouch && (
-        <button type="button" className="v2-pause-btn" onClick={() => setPaused(true)}>暂停</button>
+      {mode === 'explore' && isTouch && (
+        <button type="button" className="v2-pause-btn" onClick={() => setMode('paused')}>暂停</button>
       )}
 
-      {started && !paused && !note && !isTouch && !locked && (
+      {mode === 'explore' && !isTouch && !locked && !glError && (
         <div className="v2-lock-hint">点击画面锁定视角，Esc 暂停</div>
       )}
 
-      {note && (
-        <div className="v2-note-mask" onClick={() => setNote(null)}>
+      {mode === 'inspect' && note && (
+        <div className="v2-note-mask" onClick={closeNote}>
           <div className="v2-note" onClick={event => event.stopPropagation()}>
             <h3>{note.title}</h3>
             {note.body.map(line => <p key={line}>{line}</p>)}
-            <button type="button" onClick={() => setNote(null)}>放回原处</button>
+            <button type="button" onClick={closeNote}>放回原处</button>
           </div>
         </div>
       )}
 
-      {started && paused && (
+      {mode === 'paused' && (
         <div className="v2-overlay">
           <div className="v2-panel">
             <h2>调查暂停</h2>
@@ -183,7 +240,7 @@ export default function V2App() {
         </div>
       )}
 
-      {!started && (
+      {mode === 'menu' && (
         <div className="v2-overlay v2-menu">
           <div className="v2-panel">
             <p className="v2-badge">2.0 开发预览 · 第一阶段</p>
@@ -193,7 +250,7 @@ export default function V2App() {
               2022 年 8 月 16 日深夜，旧气象站拆除前夜。
               窗外暴雨倾盆，而档案里的这一天，降水量为零。
             </p>
-            <button type="button" className="v2-primary" onClick={() => setStarted(true)}>
+            <button type="button" className="v2-primary" onClick={() => setMode('explore')}>
               进入旧气象站
             </button>
             <div className="v2-setting">

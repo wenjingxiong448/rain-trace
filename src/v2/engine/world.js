@@ -9,12 +9,22 @@ export class Engine {
     this.paused = false
     this.updatables = []
     this.stats = { frames: 0 }
+    this.listeners = {}
     window.__v2Stats = this.stats
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.08
+
+    // 上下文丢失：阻止默认处理并通知界面，恢复后继续。
+    this.onContextLost = event => {
+      event.preventDefault()
+      this.emit('contextlost')
+    }
+    this.onContextRestored = () => this.emit('contextrestored')
+    canvas.addEventListener('webglcontextlost', this.onContextLost)
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored)
 
     this.scene = new THREE.Scene()
     this.scene.background = new THREE.Color(0x05090b)
@@ -63,9 +73,19 @@ export class Engine {
     this.renderer.render(this.scene, this.camera)
   }
 
+  on(event, fn) {
+    (this.listeners[event] ||= []).push(fn)
+  }
+
+  emit(event, value) {
+    for (const fn of this.listeners[event] || []) fn(value)
+  }
+
   dispose() {
     this.disposed = true
     window.removeEventListener('resize', this.onResize)
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost)
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.scene.traverse(obj => {
       obj.geometry?.dispose?.()
       const materials = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []

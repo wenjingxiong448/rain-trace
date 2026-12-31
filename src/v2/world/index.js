@@ -100,6 +100,7 @@ export function createWorld(engine, settings, handlers) {
     setPaused(paused) {
       controls.setPaused(paused)
       interact.setPaused(paused)
+      audio.setSuspended(paused)
     },
     perform() {
       interact.perform()

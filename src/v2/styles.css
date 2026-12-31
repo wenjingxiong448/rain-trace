@@ -30,6 +30,15 @@
   pointer-events: none;
 }
 
+/* 移动端可见准星：稍大、半透明描边便于辨认 */
+.v2-crosshair-touch {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  background: rgba(245, 242, 223, 0.5);
+  border: 1px solid rgba(245, 242, 223, 0.7);
+}
+
 .v2-prompt {
   position: absolute;
   left: 50%;
@@ -104,6 +113,12 @@
   background: rgba(10, 20, 22, 0.75);
   color: #f5f2df;
   font-size: 16px;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.v2-interact-btn:active {
+  transform: scale(0.9);
+  background: rgba(216, 180, 106, 0.3);
 }
 
 .v2-pause-btn {

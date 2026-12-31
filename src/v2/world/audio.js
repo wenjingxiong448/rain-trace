@@ -73,6 +73,12 @@ export class SoundScape {
     if (this.master) this.setChainLevel(this.master, volume, 0.15)
   }
 
+  // 暂停时静音淡出，恢复后淡入。
+  setSuspended(paused) {
+    if (!this.master) return
+    this.setChainLevel(this.master, paused ? 0 : this.volume, 0.2)
+  }
+
   setRadio(on) {
     if (on && !this.radioGain) this.radioGain = this.loopChain('bandpass', 1600, 1.8)
     this.setChainLevel(this.radioGain, on ? 0.3 : 0, 0.4)
