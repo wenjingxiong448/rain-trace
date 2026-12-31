@@ -56,6 +56,15 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes('降水量：0.0 毫米'), null, { timeout: 5000 })
   await page.getByRole('button', { name: '放回原处' }).click()
 
+  // Esc 暂停应冻结渲染，继续后恢复出帧
+  await page.keyboard.press('Escape')
+  await page.getByText('调查暂停').waitFor({ timeout: 5000 })
+  const frozen = await page.evaluate(() => window.__v2Stats.frames)
+  await page.waitForTimeout(450)
+  assert.equal(await page.evaluate(() => window.__v2Stats.frames), frozen, '暂停时渲染应冻结')
+  await page.getByRole('button', { name: '继续调查' }).click()
+  await page.waitForFunction(f => window.__v2Stats.frames > f + 10, frozen, { timeout: 5000 })
+
   assert.deepEqual(errors, [], `页面报错: ${errors.join('; ')}`)
   if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'v2-station.png') })
   console.log('v2 冒烟检查通过：渲染循环正常，无页面报错')
