@@ -314,8 +314,10 @@ export function buildStation(scene, quality, camera) {
   const tmpDir = new THREE.Vector3()
   const tmpQuat = new THREE.Quaternion()
   const cordRestEnd = new THREE.Vector3(2.11, 0.938, -1.295)
+  const lastCordEnd = cordRestEnd.clone()
 
   function rebuildCord(endWorld) {
+    lastCordEnd.copy(endWorld)
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(2.09, 0.835, -1.36),
       new THREE.Vector3(2.02, 0.795, -1.32),
@@ -719,6 +721,13 @@ export function buildStation(scene, quality, camera) {
     },
     togglePhone,
     ringPhone,
+    // 调试/测试：电话线末端与听筒端点的世界坐标
+    getPhoneCordEnd() {
+      return {
+        cord: lastCordEnd.clone(),
+        handset: handset.localToWorld(new THREE.Vector3(-0.115, -0.006, 0)),
+      }
+    },
     update(dt, env = {}) {
       this.t = (this.t || 0) + dt
       this.motion = env.motion || 'full'
@@ -742,7 +751,8 @@ export function buildStation(scene, quality, camera) {
         handset.position.lerpVectors(handsetRest.position, targetPos, phoneK)
         handset.quaternion.slerpQuaternions(handsetRest.quaternion, camera.getWorldQuaternion(tmpQuat), phoneK)
         const endWorld = handset.localToWorld(new THREE.Vector3(-0.115, -0.006, 0))
-        if (cordDirty || phoneK < 1) rebuildCord(endWorld)
+        // 听筒拿起/移动期间每帧重建电话线，线端始终连着听筒（相机转向时也不脱开）
+        rebuildCord(endWorld)
         cordDirty = false
         if (phoneK >= 0.999 && phoneTarget === 1) {
           phoneK = 1

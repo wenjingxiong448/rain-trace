@@ -37,6 +37,8 @@ export class FirstPersonControls {
     this.pitch = 0
     this.locked = false
     this.paused = false
+    this.moveLocked = false
+    this.lookLimit = null
     this.bobT = 0
     // 出生点必须在边界内且不与任何碰撞体重叠。
     const spawn = clampToBounds(camera.position.x, camera.position.z)
@@ -121,8 +123,31 @@ export class FirstPersonControls {
   look(dx, dy) {
     if (this.paused) return
     const scale = 0.0022 * this.getSensitivity()
-    this.yaw -= dx * scale
-    this.pitch = Math.min(Math.max(this.pitch - dy * scale, -1.35), 1.35)
+    let yaw = this.yaw - dx * scale
+    let pitch = Math.min(Math.max(this.pitch - dy * scale, -1.35), 1.35)
+    // 接听近景等状态下的视角范围限制
+    if (this.lookLimit) {
+      const l = this.lookLimit
+      yaw = Math.min(Math.max(yaw, l.yaw - l.yawRange), l.yaw + l.yawRange)
+      pitch = Math.min(Math.max(pitch, l.pitch - l.pitchRange), l.pitch + l.pitchRange)
+    }
+    this.yaw = yaw
+    this.pitch = pitch
+  }
+
+  // 接听近景：锁住移动、限制视角范围，可主动放回退出
+  setMoveLocked(locked) {
+    this.moveLocked = locked
+    if (locked) {
+      this.keys.f = this.keys.b = this.keys.l = this.keys.r = 0
+      this.joy.active = false
+      this.joy.x = 0
+      this.joy.z = 0
+    }
+  }
+
+  setLookLimits(limit) {
+    this.lookLimit = limit
   }
 
   requestLock() {
@@ -165,7 +190,7 @@ export class FirstPersonControls {
     }
     const len = Math.hypot(mx, mz)
     const pos = this.camera.position
-    if (len > 0.02) {
+    if (!this.moveLocked && len > 0.02) {
       const scale = Math.min(len, 1) / len
       mx *= scale
       mz *= scale

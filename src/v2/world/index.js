@@ -46,6 +46,7 @@ export function createWorld(engine, settings, handlers) {
     audio,
     station,
     onVeil: handlers.onVeil,
+    getMotion: () => ref.current.motion,
     onDone: () => {
       controls.setPaused(false)
       interact.setPaused(false)
@@ -118,6 +119,14 @@ export function createWorld(engine, settings, handlers) {
     phone: {
       get label() { return station.state.phoneHeld ? '放回听筒' : '拿起听筒' },
       action() {
+        if (!station.state.phoneHeld) {
+          // 接听近景：锁住移动并限制视角范围，可随时按 E 放回退出
+          controls.setMoveLocked(true)
+          controls.setLookLimits({ yaw: controls.yaw, pitch: controls.pitch, yawRange: 0.6, pitchRange: 0.42 })
+        } else {
+          controls.setMoveLocked(false)
+          controls.setLookLimits(null)
+        }
         station.togglePhone({
           audio,
           caption: handlers.onCaption,

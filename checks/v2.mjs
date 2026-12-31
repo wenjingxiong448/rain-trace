@@ -174,15 +174,41 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => window.__v2World.inspectRef.active === false, null, { timeout: 5000 })
 
-  // 拿起听筒：三声轻响字幕出现，随后放回
+  // 拿起听筒：三声轻响字幕出现；接听近景下可小幅转头、不能走动、线端始终连着；放回后恢复移动
   await page.evaluate(() => window.__v2World.debugTeleport(1.9, -0.35, -0.28, -0.6))
+  await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
+  await page.mouse.click(640, 360)
+  await page.waitForFunction(() => !!document.pointerLockElement, null, { timeout: 5000 })
   await page.waitForFunction(() => document.body.innerText.includes('拿起听筒'), null, { timeout: 5000 })
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.phoneHeld === true, null, { timeout: 5000 })
   await page.waitForFunction(() => document.body.innerText.includes('三声轻响'), null, { timeout: 6000 })
   await page.waitForFunction(() => document.body.innerText.includes('放回听筒'), null, { timeout: 5000 })
+  const yaw0 = (await page.evaluate(() => window.__v2World.getRot())).yaw
+  await page.evaluate(() => document.querySelector('.v2-canvas').dispatchEvent(new MouseEvent('mousemove', { movementX: 1500, movementY: 0, bubbles: true })))
+  await page.waitForTimeout(100)
+  const yaw1 = (await page.evaluate(() => window.__v2World.getRot())).yaw
+  assert.ok(Math.abs(yaw1 - yaw0) > 0.3, '接听时仍应可小幅转头')
+  assert.ok(Math.abs(yaw1 - yaw0) <= 0.61, `接听近景视角应受限: ${(yaw1 - yaw0).toFixed(2)}`)
+  const phonePos = await page.evaluate(() => window.__v2World.getPos())
+  await page.keyboard.down('s')
+  await page.waitForTimeout(450)
+  await page.keyboard.up('s')
+  const phonePosAfter = await page.evaluate(() => window.__v2World.getPos())
+  assert.equal(phonePosAfter.x, phonePos.x, '接听近景不应能走动')
+  assert.equal(phonePosAfter.z, phonePos.z, '接听近景不应能走动')
+  const cordGap = await page.evaluate(() => {
+    const s = window.__v2World.stationRef.getPhoneCordEnd()
+    return s.cord.distanceTo(s.handset)
+  })
+  assert.ok(cordGap < 0.02, `电话线末端应始终连着听筒: 间隙 ${cordGap}`)
   await page.keyboard.press('e')
   await page.waitForFunction(() => window.__v2World.state.phoneHeld === false, null, { timeout: 5000 })
+  await page.keyboard.down('s')
+  await page.waitForTimeout(350)
+  await page.keyboard.up('s')
+  const phonePosBack = await page.evaluate(() => window.__v2World.getPos())
+  assert.ok(Math.hypot(phonePosBack.x - phonePosAfter.x, phonePosBack.z - phonePosAfter.z) > 0.1, '放回听筒后应恢复移动')
 
   // Esc 暂停应冻结渲染，继续后恢复出帧
   await page.keyboard.press('Escape')
