@@ -28,8 +28,9 @@ test('空读阻断、答错重试、六卷通关、四结局、回溯', () => {
     assert.equal(s.ch, ch)
     s = advance(s)
     assert.equal(s.done, offset(ch))
-    assert.equal(solve(s, tasks[s.done].answer), s)
-    s.read.push(...chapters[ch].files.map(row => row[0]))
+    const blocked = { ...s, read: s.read.filter(id => id !== requirements(tasks[s.done])[0]) }
+    assert.equal(solve(blocked, tasks[s.done].answer), blocked)
+    s.read.push(...chapters[ch].files.slice(1).map(row => row[0]))
     for (const t of chapters[ch].tasks) {
       assert.equal(solve(s, null).mistakes, 1)
       s = solve(s, t.answer)

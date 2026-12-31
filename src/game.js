@@ -21,7 +21,7 @@ export const hasMarks = game => marks.every(f => game.flips.includes(f.id))
 export const kinds = { time: '校准时刻', choice: '核对结论', map: '叠合图纸', cell: '定位门牌', order: '复原顺序', pair: '证据互证' }
 
 export function fresh() {
-  return { ch: 0, done: 0, stage: 'intro', read: [], flips: [], bookmarks: [],
+  return { ch: 0, done: 0, stage: 'intro', page: null, read: [], flips: [], bookmarks: [],
     hints: tasks.map(() => 0), mistakes: 0, seconds: 0, notes: '', ending: null, at: Date.now() }
 }
 
@@ -40,9 +40,14 @@ export function solve(game, value) {
 }
 
 export function advance(game) {
+  function desk() {
+    const list = chapters[game.ch].files
+    const next = list.find(([id]) => !game.read.includes(id))
+    return { ...game, stage: 'desk', page: (next ?? list[0])[0], read: next ? [...game.read, next[0]] : game.read }
+  }
   switch (game.stage) {
-    case 'intro': return { ...game, stage: game.ch === last ? 'report' : 'desk' }
-    case 'result': return { ...game, stage: tasks[game.done]?.ch === game.ch ? 'desk' : 'outro' }
+    case 'intro': return game.ch === last ? { ...game, stage: 'report' } : desk()
+    case 'result': return tasks[game.done]?.ch === game.ch ? desk() : { ...game, stage: 'outro' }
     case 'outro': return { ...game, stage: 'intro', ch: game.ch + 1 }
     default: return game
   }
@@ -51,7 +56,7 @@ export function advance(game) {
 export function rewind(game, ch) {
   if (!Number.isInteger(ch) || ch < 0 || ch > game.ch) return game
   const keep = id => catalog[id].ch < ch
-  return { ...game, ch, done: offset(ch), stage: 'intro', ending: null,
+  return { ...game, ch, done: offset(ch), stage: 'intro', ending: null, page: null,
     read: game.read.filter(keep), flips: game.flips.filter(keep), bookmarks: game.bookmarks.filter(keep),
     hints: game.hints.map((n, i) => i < offset(ch) ? n : 0) }
 }

@@ -24,6 +24,7 @@ function validGame(s) {
   return s && integer(s.ch, last) && integer(s.done, tasks.length)
     && s.done >= offset(s.ch) && s.done <= offset(s.ch + 1)
     && unique(s.read, files.length, id => typeof id === 'string' && Object.hasOwn(catalog, id) && catalog[id].ch <= s.ch)
+    && ((s.page === null && s.stage !== 'desk') || s.read.includes(s.page))
     && unique(s.flips, files.length, id => s.read.includes(id) && catalog[id].back)
     && unique(s.bookmarks, files.length, id => s.read.includes(id))
     && tasks.slice(0, s.done).every(t => requirements(t).every(id => s.read.includes(id)))

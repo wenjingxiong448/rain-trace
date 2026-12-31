@@ -13,7 +13,7 @@ test('逐步序列化和加载，包括章节中间、终章、批注、收藏',
   assert.equal(duration(s.seconds), '01:12:02')
   while (s.ch < last) {
     s = save(advance(s))
-    s.read.push(...chapters[s.ch].files.map(f => f[0]))
+    s.read.push(...chapters[s.ch].files.slice(1).map(f => f[0]))
     while (s.stage === 'desk') s = save(advance(save(solve(s, tasks[s.done].answer))))
     s = save(advance(s))
   }
